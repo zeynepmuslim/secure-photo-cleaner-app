@@ -12,10 +12,7 @@ final class StatsStore {
 
     private let lock = NSLock()
     private let storageQueue = DispatchQueue(label: "com.galary.StatsStore.storage")
-    private let fileURL: URL = {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return docs.appendingPathComponent("Purgio/stats.json")
-    }()
+    private let fileURL: URL
 
     private struct StatsData: Codable {
         var photosReviewed: Int = 0
@@ -28,7 +25,13 @@ final class StatsStore {
     private var data = StatsData()
     private var persistWorkItem: DispatchWorkItem?
 
-    private init() {
+    private convenience init() {
+        self.init(directory: StoragePaths.purgio)
+    }
+
+    /// Test seam: a store backed by `directory/stats.json`. Production uses `.shared`.
+    init(directory: URL) {
+        fileURL = directory.appendingPathComponent("stats.json")
         try? FileManager.default.createDirectory(
             at: fileURL.deletingLastPathComponent(),
             withIntermediateDirectories: true)
@@ -40,18 +43,41 @@ final class StatsStore {
         }
     }
 
+    // Called from any thread: the snapshot and the pending work item are both read and replaced under the lock.
     private func persistToDisk() {
-        persistWorkItem?.cancel()
-        let snapshot = lock.withLock { data }
         let url = fileURL
-        let item = DispatchWorkItem {
-            if let fileData = try? JSONEncoder().encode(snapshot) {
-                try? fileData.write(to: url, options: [.atomic])
+        let item: DispatchWorkItem = lock.withLock {
+            persistWorkItem?.cancel()
+            let snapshot = data
+            let item = DispatchWorkItem {
+                Self.write(snapshot, to: url)
             }
+            persistWorkItem = item
+            return item
         }
-        persistWorkItem = item
         storageQueue.asyncAfter(deadline: .now() + 0.3, execute: item)
     }
+
+    private static func write(_ snapshot: StatsData, to url: URL) {
+        if let fileData = try? JSONEncoder().encode(snapshot) {
+            try? fileData.write(to: url, options: [.atomic])
+        }
+    }
+
+    #if DEBUG
+    /// Tests only: writes the current stats now instead of after the debounce.
+    func flush() {
+        let snapshot: StatsData = lock.withLock {
+            persistWorkItem?.cancel()
+            persistWorkItem = nil
+            return data
+        }
+        let url = fileURL
+        storageQueue.sync {
+            Self.write(snapshot, to: url)
+        }
+    }
+    #endif
 
     var photosReviewed: Int {
         get { lock.withLock { data.photosReviewed } }

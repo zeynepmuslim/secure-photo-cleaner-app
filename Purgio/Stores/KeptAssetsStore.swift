@@ -11,15 +11,18 @@ final class KeptAssetsStore {
     static let shared = KeptAssetsStore()
 
     private let storageQueue = DispatchQueue(label: "com.galary.KeptAssetsStore.storage")
-    private let fileURL: URL = {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return docs.appendingPathComponent("Purgio/keptAssets.json")
-    }()
+    private let fileURL: URL
 
     private var cachedIds: [String] = []
     private var cachedIdSet: Set<String> = []
 
-    private init() {
+    private convenience init() {
+        self.init(directory: StoragePaths.purgio)
+    }
+
+    /// Test seam: a store backed by `directory/keptAssets.json`. Production uses `.shared`.
+    init(directory: URL) {
+        fileURL = directory.appendingPathComponent("keptAssets.json")
         try? FileManager.default.createDirectory(
             at: fileURL.deletingLastPathComponent(),
             withIntermediateDirectories: true)
@@ -39,6 +42,13 @@ final class KeptAssetsStore {
             }
         }
     }
+
+    #if DEBUG
+    /// Tests only: waits for the writes already queued.
+    func flush() {
+        storageQueue.sync {}
+    }
+    #endif
 
     var count: Int {
         assert(Thread.isMainThread)

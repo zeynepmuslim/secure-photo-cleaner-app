@@ -35,6 +35,19 @@ struct StorageAnalysisProgress: Codable {
         isPhotosComplete && isVideosComplete
     }
 
+    /// Saved progress older than this is discarded instead of resumed.
+    static let maximumAge: TimeInterval = 3600
+
+    /// Whether progress saved at `sessionDate` is still young enough to resume at `now`.
+    func isFresh(at now: Date) -> Bool {
+        now.timeIntervalSince(sessionDate) < Self.maximumAge
+    }
+
+    /// An unfinished scan that is still young enough to resume at `now`.
+    func isResumable(at now: Date) -> Bool {
+        !isComplete && isFresh(at: now)
+    }
+
     var overallProgress: Double {
         let totalItems = photosTotalCount + videosTotalCount
         guard totalItems > 0 else { return 0 }

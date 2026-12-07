@@ -17,10 +17,7 @@ final class ReminderDataCenter {
     static let shared = ReminderDataCenter()
 
     private let storageQueue = DispatchQueue(label: "com.galary.ReminderDataCenter.storage")
-    private let fileURL: URL = {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return docs.appendingPathComponent("Purgio/reminderData.json")
-    }()
+    private let fileURL: URL
 
     private struct ReminderData: Codable {
         var lastCleanDate: Date? = nil
@@ -43,7 +40,13 @@ final class ReminderDataCenter {
     private var persistWorkItem: DispatchWorkItem?
     private var notifyWorkItem: DispatchWorkItem?
 
-    private init() {
+    private convenience init() {
+        self.init(directory: StoragePaths.purgio)
+    }
+
+    /// Test seam: a store backed by `directory/reminderData.json`. Production uses `.shared`.
+    init(directory: URL) {
+        fileURL = directory.appendingPathComponent("reminderData.json")
         try? FileManager.default.createDirectory(
             at: fileURL.deletingLastPathComponent(),
             withIntermediateDirectories: true)
@@ -60,13 +63,31 @@ final class ReminderDataCenter {
         let snapshot = data
         let url = fileURL
         let item = DispatchWorkItem {
-            if let fileData = try? JSONEncoder().encode(snapshot) {
-                try? fileData.write(to: url, options: [.atomic])
-            }
+            Self.write(snapshot, to: url)
         }
         persistWorkItem = item
         storageQueue.asyncAfter(deadline: .now() + 0.3, execute: item)
     }
+
+    private static func write(_ snapshot: ReminderData, to url: URL) {
+        if let fileData = try? JSONEncoder().encode(snapshot) {
+            try? fileData.write(to: url, options: [.atomic])
+        }
+    }
+
+    #if DEBUG
+    /// Tests only: writes the pending change now instead of after the debounce.
+    func flush() {
+        assert(Thread.isMainThread)
+        persistWorkItem?.cancel()
+        persistWorkItem = nil
+        let snapshot = data
+        let url = fileURL
+        storageQueue.sync {
+            Self.write(snapshot, to: url)
+        }
+    }
+    #endif
 
     var lastCleanDate: Date? {
         get { data.lastCleanDate }
@@ -217,9 +238,10 @@ final class ReminderDataCenter {
         }
     }
 
-    func markCleanedNow(count: Int, cleanedBytes: Int64 = 0, potentialSavingsBytes: Int64 = 0, savedBytes: Int64 = 0) {
+    func markCleanedNow(count: Int, cleanedBytes: Int64 = 0, potentialSavingsBytes: Int64 = 0, savedBytes: Int64 = 0,
+                        now: Date = Date()) {
         assert(Thread.isMainThread)
-        data.lastCleanDate = Date()
+        data.lastCleanDate = now
         data.lastCleanedCount = count
         data.lastCleanedBytes = cleanedBytes
         data.lastPotentialSavingsBytes = potentialSavingsBytes
@@ -228,34 +250,36 @@ final class ReminderDataCenter {
         notifyChange()
     }
 
-    func markMonthReviewed(_ monthKey: String, mediaType: PHAssetMediaType) {
+    func markMonthReviewed(_ monthKey: String, mediaType: PHAssetMediaType, now: Date = Date()) {
         assert(Thread.isMainThread)
         data.lastReviewMonthKey = monthKey
         data.lastReviewMediaTypeRaw = mediaType == .video ? "video" : "image"
-        data.lastReviewDate = Date()
-        updateReviewStreakInternal()
+        data.lastReviewDate = now
+        updateReviewStreakInternal(now: now)
         persistToDisk()
         notifyChange()
     }
 
-    func markReviewActivity(monthKey: String, mediaType: PHAssetMediaType, reviewedCount: Int, totalCount: Int) {
+    func markReviewActivity(monthKey: String, mediaType: PHAssetMediaType, reviewedCount: Int, totalCount: Int,
+                            now: Date = Date()) {
         assert(Thread.isMainThread)
         data.lastReviewMonthKey = monthKey
         data.lastReviewMediaTypeRaw = mediaType == .video ? "video" : "image"
-        data.lastReviewDate = Date()
-        updateReviewStreakInternal()
+        data.lastReviewDate = now
+        updateReviewStreakInternal(now: now)
         updateReviewProgressInternal(monthKey: monthKey, reviewedCount: reviewedCount, totalCount: totalCount)
         persistToDisk()
         notifyChange()
     }
 
-    func markSimilarReviewActivity(monthKey: String, mediaType: PHAssetMediaType, reviewedCount: Int, totalCount: Int) {
+    func markSimilarReviewActivity(monthKey: String, mediaType: PHAssetMediaType, reviewedCount: Int,
+                                   totalCount: Int, now: Date = Date()) {
         assert(Thread.isMainThread)
-        data.lastSimilarReviewDate = Date()
+        data.lastSimilarReviewDate = now
         data.lastReviewMonthKey = monthKey
         data.lastReviewMediaTypeRaw = mediaType == .video ? "video" : "image"
-        data.lastReviewDate = Date()
-        updateReviewStreakInternal()
+        data.lastReviewDate = now
+        updateReviewStreakInternal(now: now)
         updateReviewProgressInternal(monthKey: monthKey, reviewedCount: reviewedCount, totalCount: totalCount)
         persistToDisk()
         notifyChange()
@@ -280,12 +304,16 @@ final class ReminderDataCenter {
         reminderOpenCount += 1
     }
 
-    func notificationMessages(fallback: [ReminderEntry]) -> [ReminderEntry] {
+    /// The reminder texts the user's activity earns, shuffled; `fallback` when none apply.
+    /// `now`, `binCount` and `stats` are test seams with the live values as defaults.
+    func notificationMessages(fallback: [ReminderEntry], now: Date = Date(),
+                              binCount: Int = DeleteBinStore.shared.count,
+                              stats: StatsStore = .shared) -> [ReminderEntry] {
         var entries: [ReminderEntry] = []
 
         // Signal 1: 30+ days since last clean
         if let lastCleanDate = lastCleanDate,
-            let days = daysSince(date: lastCleanDate),
+            let days = daysSince(date: lastCleanDate, now: now),
             days >= 30
         {
             let options = [
@@ -297,7 +325,6 @@ final class ReminderDataCenter {
         }
 
         // Signal 2: Bin has items
-        let binCount = DeleteBinStore.shared.count
         if binCount > 0 {
             let count = binCount
             let options = [
@@ -337,7 +364,7 @@ final class ReminderDataCenter {
 
         // Signal 7: 7+ days inactive
         if let lastReviewDate = lastReviewDate,
-            let days = daysSince(date: lastReviewDate),
+            let days = daysSince(date: lastReviewDate, now: now),
             days >= 7
         {
             let body = String.localizedStringWithFormat(NSLocalizedString("reminder.daysInactive", comment: "Notification: days since last review"), days)
@@ -363,7 +390,7 @@ final class ReminderDataCenter {
 
         // Signal 10: Similar photos overdue
         if let lastSimilarReviewDate = lastSimilarReviewDate,
-            let days = daysSince(date: lastSimilarReviewDate),
+            let days = daysSince(date: lastSimilarReviewDate, now: now),
             days >= 14
         {
             let body = NSLocalizedString("reminder.similarPhotosOverdue", comment: "Notification: similar photos waiting")
@@ -371,7 +398,6 @@ final class ReminderDataCenter {
         }
 
         // Motivational signals from all-time stats
-        let stats = StatsStore.shared
 
         if stats.spaceSavedBytes > 0 {
             let formatted = stats.spaceSavedBytes.formattedBytes(allowedUnits: [.useMB, .useGB])
@@ -417,9 +443,9 @@ final class ReminderDataCenter {
         ]
     }
 
-    private func updateReviewStreakInternal() {
+    private func updateReviewStreakInternal(now: Date) {
         let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
+        let today = calendar.startOfDay(for: now)
         if let lastDate = data.lastReviewStreakDate {
             let lastDay = calendar.startOfDay(for: lastDate)
             if lastDay == today { return }
@@ -440,10 +466,10 @@ final class ReminderDataCenter {
         data.reviewProgressByMonth[monthKey] = progress
     }
 
-    private func daysSince(date: Date) -> Int? {
+    private func daysSince(date: Date, now: Date) -> Int? {
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: date)
-        let end = calendar.startOfDay(for: Date())
+        let end = calendar.startOfDay(for: now)
         return calendar.dateComponents([.day], from: start, to: end).day
     }
 

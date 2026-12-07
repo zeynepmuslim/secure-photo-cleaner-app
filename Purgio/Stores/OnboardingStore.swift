@@ -10,10 +10,17 @@ import Foundation
 final class OnboardingStore {
     static let shared = OnboardingStore()
 
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
     private let hasCompletedKey = "hasCompletedOnboarding"
 
-    private init() {}
+    private convenience init() {
+        self.init(defaults: .standard)
+    }
+
+    /// Test seam: a store backed by `defaults`. Production uses `.shared` (`UserDefaults.standard`).
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+    }
 
     var hasCompletedOnboarding: Bool {
         get { defaults.bool(forKey: hasCompletedKey) }

@@ -19,15 +19,19 @@ struct PersistedUndoAction: Codable {
 final class SimilarUndoStore {
     static let shared = SimilarUndoStore()
 
-    private let fileURL: URL = {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return docs.appendingPathComponent("Purgio/similarUndo.json")
-    }()
+    private let fileURL: URL
 
     private var cachedActions: [PersistedUndoAction] = []
     private var persistTask: Task<Void, Never>?
 
-    private init() {
+    private convenience init() {
+        self.init(directory: StoragePaths.purgio)
+    }
+
+    /// Test seam: a store backed by `directory/similarUndo.json`, pruning against `now`.
+    /// Production uses `.shared`.
+    init(directory: URL, now: Date = Date()) {
+        fileURL = directory.appendingPathComponent("similarUndo.json")
         try? FileManager.default.createDirectory(
             at: fileURL.deletingLastPathComponent(),
             withIntermediateDirectories: true)
@@ -38,7 +42,7 @@ final class SimilarUndoStore {
             cachedActions = decoded
         }
 
-        pruneOldActions()
+        pruneOldActions(now: now)
     }
 
     private func persistToDisk() {
@@ -48,11 +52,25 @@ final class SimilarUndoStore {
         persistTask = Task.detached(priority: .utility) {
             try? await Task.sleep(nanoseconds: 300_000_000)
             guard !Task.isCancelled else { return }
-            if let data = try? JSONEncoder().encode(snapshot) {
-                try? data.write(to: url, options: [.atomic])
-            }
+            Self.write(snapshot, to: url)
         }
     }
+
+    private static func write(_ actions: [PersistedUndoAction], to url: URL) {
+        if let data = try? JSONEncoder().encode(actions) {
+            try? data.write(to: url, options: [.atomic])
+        }
+    }
+
+    #if DEBUG
+    /// Tests only: writes the pending change now instead of after the debounce.
+    func flush() {
+        assert(Thread.isMainThread, "SimilarUndoStore must be accessed from main thread")
+        persistTask?.cancel()
+        persistTask = nil
+        Self.write(cachedActions, to: fileURL)
+    }
+    #endif
 
     func saveAction(_ action: PersistedUndoAction) {
         assert(Thread.isMainThread, "SimilarUndoStore must be accessed from main thread")
@@ -83,8 +101,8 @@ final class SimilarUndoStore {
         return ids
     }
 
-    private func pruneOldActions(olderThan days: Int = 30) {
-        guard let cutoff = Calendar.current.date(byAdding: .day, value: -days, to: Date()) else { return }
+    private func pruneOldActions(olderThan days: Int = 30, now: Date) {
+        guard let cutoff = Calendar.current.date(byAdding: .day, value: -days, to: now) else { return }
         let countBefore = cachedActions.count
         cachedActions.removeAll { $0.timestamp < cutoff }
         if cachedActions.count < countBefore {

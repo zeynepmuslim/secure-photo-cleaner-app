@@ -50,6 +50,7 @@ Purgio is **plain UIKit MVC**. There are no view models, coordinators, routers o
 
 ### Dependencies: `.shared` singletons
 Dependencies are `final class` singletons with `static let shared` and `private init()`. The one exception is `EyeBlinkDetector`, whose `init` is internal.
+- **Test seams:** stores and managers with a JSON file or `UserDefaults` also have an internal designated `init(directory:)` / `init(defaults:)`; their `private convenience init()` builds `.shared` from it. App code never calls these inits. Their test-only `flush()` (write the debounced change now) sits inside `#if DEBUG`.
 - View controllers either cache them (`private let statsStore = StatsStore.shared`) or call `.shared` inline.
 - Don't create a singleton for screen state. Add one only for app-wide state or a PhotoKit / OS wrapper.
 
@@ -337,7 +338,7 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
 
 **Shape of a JSON store:**
 - `final class`, `.shared`, with an in-memory cache.
-- `init` creates `Documents/Purgio/` and loads synchronously.
+- `init` creates its directory (`StoragePaths.purgio`, `Documents/Purgio/`, for `.shared`) and loads synchronously.
 - Writes go through `try? data.write(to:options: .atomic)` on a private serial `DispatchQueue`.
 - Errors are swallowed with `try?`.
 
@@ -353,9 +354,9 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
 | `StatsStore` | `Purgio/stats.json` | debounced 0.3 s | `NSLock` |
 | `SimilarUndoStore` | `Purgio/similarUndo.json` | detached task, debounced 0.3 s | main only; prunes entries older than 30 days at init |
 | `ReminderDataCenter` | `Purgio/reminderData.json` | debounced 0.3 s | setters main only |
-| `EyeBlinkDetector` cache | `Purgio/eyeBlinkCache.json` | debounced 2 s | at most 5000 entries, oldest evicted first |
+| `EyeBlinkDetector` cache | `Purgio/eyeBlinkCache.json` | debounced 2 s | at most 5000 entries, oldest evicted first; saved as an ordered `[{id, isClosed}]` array so the order survives a relaunch (an old `[id: Bool]` file still loads) |
 | `StorageAnalysisManager` | `Purgio/storageAnalysisCache.json`, `Purgio/storageAnalysisProgress.json` | atomic, on its queue | |
-| `UndoHistoryManager` | **`undoHistory.json` at the Documents root** | debounced 1 s | at most 50 sessions |
+| `UndoHistoryManager` | **`undoHistory.json` at the Documents root** | debounced 1 s | at most 50 sessions, checked at load; empty sessions go first, then the oldest by latest action |
 
 **`UserDefaults.standard`** keys are `private let fooKey = "foo"` constants behind computed properties. Defaults use an `object(forKey:) == nil` check.
 - **`SettingsStore`:**
@@ -440,7 +441,7 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
   - **Set** when a filter returns nothing, when a filter review completes, and when a fully reviewed month drops to 0 items.
   - **Cleared** when a non-empty filter loads, and by `clearAllFinishedFilters(month)` when a month's item count grows.
   - A finished card can't be opened.
-- **Total-count resync:** MonthsList and MonthFilterCards compare the live count with `originalTotalCount`. Year keys are resynced only by MonthFilterCards' `resyncYearTotal`, once its year preload finishes; a missing total is filled in.
+- **Total-count resync:** MonthsList and MonthFilterCards compare the live count with `originalTotalCount`, both through `ReviewProgressMath` (`resync`; MonthsList uses `resyncKnownTotal`, which leaves a missing total alone so listing never writes a record for an unopened month). Year keys are resynced only by MonthFilterCards' `resyncYearTotal`, once its year preload finishes; a missing total is filled in.
   - **Grew:** save the new total and clear the finished flags.
   - **Shrank:** clamp reviewed, deleted, kept, stored and `currentIndex`.
 - **Filters per media type** (`MonthFilterStatusStore.filters(for:)`):
@@ -495,7 +496,7 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
   `navigateOnTab` selects the tab, pops to root, then pushes after 0.1 s.
 - **Lucky picker** (`LuckyPickerSheetViewController`, a detent fitted to its content):
   - A system wheel with three columns (Media, Month, Filter) turns, column by column, to a pick made first.
-  - **Weighted pick** (`roll(_:)`): media by `√` of the items left across its unfinished months, months by `√` left, filters by `√` of what's left for them in the month. Screenshots, Screen Recordings, Slow Motion and Time-lapse count their subtype in the month (`PhotoLibraryService.subtypeMonthCounts`, loaded once with the buckets) minus the filter key's reviewed count, ×1.5. Largest First (×0.5) and Eyes Closed (×0.35) take a fixed share of the month, since they can't be counted without a scan. Finished or empty filters never come up.
+  - **Weighted pick** (`roll(_:)`, the weights in `LuckyPickerWeights`): media by `√` of the items left across its unfinished months, months by `√` left, filters by `√` of what's left for them in the month. Screenshots, Screen Recordings, Slow Motion and Time-lapse count their subtype in the month (`PhotoLibraryService.subtypeMonthCounts`, loaded once with the buckets) minus the filter key's reviewed count, ×1.5. Largest First (×0.5) and Eyes Closed (×0.35) take a fixed share of the month, since they can't be counted without a scan. Finished or empty filters never come up.
   - **Interactive:** a tap or a vertical swipe on a column (`wheelTouchView` over the non-interactive picker) rolls that column at random, never choosing a value by hand. Columns after it keep their pick while it still fits (its month in the media, its filter in the month) and roll when it doesn't. Shuffle rolls all three. There are no locks. VoiceOver: each column is an adjustable element; swiping up or down, or double-tapping, rolls it.
   - **Look** (board C4b): a material-blurred sheet; the column titles are pale blue chips (`.luckyChipBackground` / `.luckyChipText`) moved onto their wheel columns after layout; the wheel reaches `wheelBandOverhang` (10) past the column so the gray band spans it; Shuffle stays gray with an ink title and Go is a blue pill. When a spin lands, a `.luckyPickFlash` band and blue copies of the picks fade in (0.35 s), hold (0.25 s) and fade out (0.9 s) with a success haptic; none with Reduce Motion.
   - Go pushes `MonthReviewViewController(filterContext:)` with `navigationSource = .luckyPicker`.
@@ -600,7 +601,7 @@ Board "Filter loading · K1·A on every size". The loading screen for the slow f
   3. Wrap each in a `ReviewAsset` through `PhotoProcessor`.
   4. Start index: the first unprocessed asset from index 0 (`firstUnprocessedIndex`), in both the early batch and the full list. With `skipICloudPhotos` on and internet off, iCloud-only assets are skipped too. The saved `currentIndex` is never the starting point: the asset array can change between sessions (imports sort in before it, real deletions shift it, skipped iCloud assets become reachable).
   5. Then show the empty state, the completion summary, or the deck. Prefetch the next 3 at preview quality.
-- **Swipe thresholds** (`+Swipe.swift`):
+- **Swipe thresholds** (`SwipeDecision.resolve`, called from `+Swipe.swift`):
   - **While dragging:** the card rotates by `x / width × 0.2`. Edge gradients start after 15pt, with alpha = distance / 200.
   - **Release, distance:** 100pt; **velocity:** 800pt/s.
   - **Up** needs `y < −100` **and** an angle above **60°** from horizontal, or `vy < −800` at above 60°. A thumb's arc curves upward before going right, so a rightward arc mustn't count as up.
@@ -993,7 +994,7 @@ These are real behaviors today. Don't build on them, and fix them only when aske
 - **Cancelling a filter scan doesn't stop the work.** `PhotoProcessor`'s streams run in an inner `Task` that nobody cancels (no `onTermination`), so after Cancel on the loading screen the scan runs to its end unseen.
 - **Unused storage title strings** since every storage surface took the shared `common.storageTitle` (rows kept in the CSV): `storageLite.storage`, `storageSheet.title`, `settings.storageCardTitle`, `settings.storageAnalysis`.
 - **Unused `processing.*` strings** since the loading screen's redesign (rows kept in the CSV): `analyzingFileSizes`, `calculating`, `estimateRemaining`, `initializingDetector`, `loadingPhotos`, `scanningFaces`, `warmingUp`.
-- **`ReviewProgressStore` / `MonthFilterStatusStore`** fall back to `NSTemporaryDirectory()` when Documents is unavailable.
+- **Every store falls back to `NSTemporaryDirectory()`** when Documents is unavailable (`StoragePaths.documents`).
 - **`SimilarPhotosViewController`** uses the legacy `PHPhotoLibrary.authorizationStatus()` without `.readWrite`.
 - **`MonthStatItemView`'s previews** sit outside `#if DEBUG`.
 - **Tracked user files:** `xcuserdata/` and `UserInterfaceState.xcuserstate` are tracked despite `.gitignore`. Never stage changes to them.
@@ -1024,14 +1025,15 @@ These are real behaviors today. Don't build on them, and fix them only when aske
     5. Resources
     6. Embed Foundation Extensions
     7. Generate Localizable.xcstrings
-- **`xcode-select` may point at CommandLineTools.** Build with the installed Xcode, which has the iOS 27.1 SDK for the Duo APIs:
+- **`xcode-select` may point at CommandLineTools.** Build with the installed Xcode (`/Applications/Xcode.app`, or `/Applications/Xcode-beta.app` where that's the one installed; it needs the iOS 27.1+ SDK for the Duo APIs):
   ```sh
   DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
     xcodebuild -project Purgio.xcodeproj -scheme Purgio \
     -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO
   ```
 - **The checks run by hand:** `Scripts/forbidden-api-check.sh` and `Scripts/localization-check.sh`.
-- **There is no test target and no linter.** Verify a change by building it and running it in the simulator.
+- **Unit tests:** `Scripts/test.sh` finds the Xcode (`DEVELOPER_DIR`, else Xcode.app, else Xcode-beta.app) and the simulator (`PURGIO_TEST_DESTINATION`, else the first installed of iPhone 17 and iPhone Duo), and skips the snapshot and UI tests.
+- **Tests:** unit tests are in `PurgioTests` (Swift Testing; see `Docs/Testing-Plan.md`), UI tests in `PurgioUITests`. There is no linter. Tests don't replace building the change and running it in the simulator:
   - UI changes: the iPhone 17 and both iPhone Duo displays, in light and dark (see **iPhone Duo → Verifying**).
   - Deployment-target-sensitive code also needs a check on the oldest simulator runtime you have.
 - **Simulator limits:** the simulator has no iCloud Photos, so iCloud paths need a device with Optimize iPhone Storage on. Live Activities and background tasks are best checked on a device.

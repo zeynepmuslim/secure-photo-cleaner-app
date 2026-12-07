@@ -179,11 +179,12 @@ extension MonthReviewViewController {
         let deleteBin = DeleteBinStore.shared
         let keptStore = KeptAssetsStore.shared
         let willBeStored = WillBeStoredStore.shared
-        return assets.firstIndex { reviewAsset in
-            let id = reviewAsset.localIdentifier
-            let isProcessed = deleteBin.hasAssetId(id) || keptStore.hasAssetId(id) || willBeStored.hasAssetId(id)
-            return !(isProcessed || (skipICloud && reviewAsset.isCloudOnly))
-        } ?? assets.count
+        return ReviewProgressMath.firstUnprocessedIndex(
+            in: assets.map { (id: $0.localIdentifier, isCloudOnly: $0.isCloudOnly) },
+            skipICloud: skipICloud
+        ) { id in
+            deleteBin.hasAssetId(id) || keptStore.hasAssetId(id) || willBeStored.hasAssetId(id)
+        }
     }
 
     /// Check if an asset has already been processed (kept, deleted, or stored)

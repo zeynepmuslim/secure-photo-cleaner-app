@@ -33,10 +33,8 @@ enum UITestingLaunchMode {
         guard isActive else { return }
 
         let fileManager = FileManager.default
-        if let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first {
-            try? fileManager.removeItem(at: documents.appendingPathComponent("Purgio", isDirectory: true))
-            try? fileManager.removeItem(at: documents.appendingPathComponent("undoHistory.json"))
-        }
+        try? fileManager.removeItem(at: StoragePaths.purgio)
+        try? fileManager.removeItem(at: StoragePaths.documents.appendingPathComponent("undoHistory.json"))
 
         if let domain = Bundle.main.bundleIdentifier {
             UserDefaults.standard.removePersistentDomain(forName: domain)

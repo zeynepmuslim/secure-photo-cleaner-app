@@ -12,15 +12,16 @@ final class MonthFilterStatusStore {
     static let shared = MonthFilterStatusStore()
 
     private let storageQueue = DispatchQueue(label: "MonthFilterStatusStore.storage")
-    private let fileURL: URL = {
-        let base = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-        let dir = base?.appendingPathComponent("Purgio", isDirectory: true)
-        return (dir ?? URL(fileURLWithPath: NSTemporaryDirectory()))
-            .appendingPathComponent("monthFilterStatus.json")
-    }()
+    private let fileURL: URL
     private var cachedStatus: [String: MonthStatus] = [:]
 
-    private init() {
+    private convenience init() {
+        self.init(directory: StoragePaths.purgio)
+    }
+
+    /// Test seam: a store backed by `directory/monthFilterStatus.json`. Production uses `.shared`.
+    init(directory: URL) {
+        fileURL = directory.appendingPathComponent("monthFilterStatus.json")
         try? FileManager.default.createDirectory(
             at: fileURL.deletingLastPathComponent(),
             withIntermediateDirectories: true)
@@ -95,6 +96,13 @@ final class MonthFilterStatusStore {
         }
         return [.allContent, .screenshots, .largeFiles, .eyesClosed, .similar]
     }
+
+    #if DEBUG
+    /// Tests only: waits for the writes already queued.
+    func flush() {
+        storageQueue.sync {}
+    }
+    #endif
 
     private func persistToDisk(_ status: [String: MonthStatus]) {
         let url = fileURL

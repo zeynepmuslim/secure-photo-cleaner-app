@@ -1098,39 +1098,32 @@ final class MonthsListViewController: UIViewController {
             // Stores and UIKit: on main (MonthFilterStatusStore is main-thread only)
             let isEmpty = await MainActor.run { () -> Bool in
                 let allMonths = buckets.map { bucket -> MonthItem in
-                    // Load progress for this month with media type
-                    let progress = self.progressStore.getProgress(forMonthKey: bucket.key, mediaType: self.mediaType)
-
-                    // Sync originalTotalCount if live count has diverged from stored value
-                    var syncedTotal = progress.originalTotalCount
-                    if progress.originalTotalCount > 0 && bucket.totalCount != progress.originalTotalCount {
-                        let newTotal = bucket.totalCount
-                        let oldTotal = progress.originalTotalCount
-                        ReviewProgressStore.shared.saveProgress(
-                            forMonthKey: bucket.key,
-                            mediaType: self.mediaType,
-                            currentIndex: progress.currentIndex,
-                            reviewedCount: progress.reviewedCount,
-                            deletedCount: progress.deletedCount,
-                            keptCount: progress.keptCount,
-                            storedCount: progress.storedCount,
-                            originalTotalCount: newTotal
-                        )
-                        if newTotal > oldTotal {
+                    // Resync a known total with the live count (a missing total stays missing: only
+                    // the month's hub fills it in, so untouched months get no record).
+                    var counts = self.progressStore.counts(forMonthKey: bucket.key, mediaType: self.mediaType)
+                    switch ReviewProgressMath.resyncKnownTotal(counts, liveCount: bucket.totalCount) {
+                    case .unchanged:
+                        break
+                    case .grew(let grown, let clearsFinishedFilters):
+                        counts = grown
+                        self.progressStore.save(grown, forMonthKey: bucket.key, mediaType: self.mediaType)
+                        if clearsFinishedFilters {
                             MonthFilterStatusStore.shared.clearAllFinishedFilters(monthKey: bucket.key)
                         }
-                        syncedTotal = newTotal
+                    case .shrank(let clamped):
+                        counts = clamped
+                        self.progressStore.save(clamped, forMonthKey: bucket.key, mediaType: self.mediaType)
                     }
 
                     return MonthItem(
                         title: bucket.title,
                         key: bucket.key,
                         currentPhotoCount: bucket.totalCount,
-                        reviewedCount: progress.reviewedCount,
-                        keptCount: progress.keptCount,
-                        deletedCount: progress.deletedCount,
-                        storedCount: progress.storedCount,
-                        originalTotalCount: syncedTotal,
+                        reviewedCount: counts.reviewed,
+                        keptCount: counts.kept,
+                        deletedCount: counts.deleted,
+                        storedCount: counts.stored,
+                        originalTotalCount: counts.total,
                         mediaType: self.mediaType
                     )
                 }

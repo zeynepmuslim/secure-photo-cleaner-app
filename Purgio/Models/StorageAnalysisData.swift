@@ -63,8 +63,12 @@ struct StorageAnalysisData: Codable {
 
     // MARK: - Computed Properties
     var isStale: Bool {
-        let daysSinceAnalysis = Calendar.current.dateComponents([.day], from: lastAnalysisDate, to: Date()).day ?? 0
-        return daysSinceAnalysis >= 7
+        isStale(at: Date())
+    }
+
+    /// 7 or more days since the analysis, at `now`.
+    func isStale(at now: Date) -> Bool {
+        freshness(at: now) == .stale
     }
 
     var totalMediaBytes: Int64 {
@@ -118,7 +122,13 @@ struct StorageAnalysisData: Codable {
     }
 
     var freshness: Freshness {
-        let daysSinceAnalysis = Calendar.current.dateComponents([.day], from: lastAnalysisDate, to: Date()).day ?? 0
+        freshness(at: Date())
+    }
+
+    /// Fresh under 1 day, recent 1–6 days, stale from 7 days, counted in whole days since the
+    /// analysis at `now`.
+    func freshness(at now: Date) -> Freshness {
+        let daysSinceAnalysis = Calendar.current.dateComponents([.day], from: lastAnalysisDate, to: now).day ?? 0
         if daysSinceAnalysis < 1 {
             return .fresh
         } else if daysSinceAnalysis < 7 {

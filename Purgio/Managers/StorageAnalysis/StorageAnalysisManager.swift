@@ -22,14 +22,8 @@ final class StorageAnalysisManager {
     }
 
     private let storageQueue = DispatchQueue(label: "com.galary.StorageAnalysisManager.storage")
-    private let cacheFileURL: URL = {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return docs.appendingPathComponent("Purgio/storageAnalysisCache.json")
-    }()
-    private let progressFileURL: URL = {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return docs.appendingPathComponent("Purgio/storageAnalysisProgress.json")
-    }()
+    private let cacheFileURL: URL = StoragePaths.purgio.appendingPathComponent("storageAnalysisCache.json")
+    private let progressFileURL: URL = StoragePaths.purgio.appendingPathComponent("storageAnalysisProgress.json")
 
     private let chunkSize = 500
 
@@ -90,7 +84,7 @@ final class StorageAnalysisManager {
 
         do {
             let progress = try JSONDecoder().decode(StorageAnalysisProgress.self, from: data)
-            if Date().timeIntervalSince(progress.sessionDate) < 3600 {   // 1 hour protection
+            if progress.isFresh(at: Date()) {   // 1 hour protection
                 currentProgress = progress
                 print(
                     "[StorageAnalysis] Loaded saved progress: photos \(progress.photosProcessedCount)/\(progress.photosTotalCount), videos \(progress.videosProcessedCount)/\(progress.videosTotalCount)"
@@ -127,7 +121,7 @@ final class StorageAnalysisManager {
 
     var hasResumableProgress: Bool {   //if there's resumable progress available
         guard let progress = currentProgress else { return false }
-        return !progress.isComplete && Date().timeIntervalSince(progress.sessionDate) < 3600
+        return progress.isResumable(at: Date())
     }
 
     // MARK: - Cache Management
@@ -227,31 +221,38 @@ final class StorageAnalysisManager {
     }
 
     // MARK: - Analysis Control
-    func refreshIfNeeded() {
-        let authStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-        if authStatus == .notDetermined {
-            print("[StorageAnalysis] Authorization not determined; skipping refreshIfNeeded.")
-            return
-        }
+    /// What `refreshIfNeeded()` does, in order: nothing before access is decided; resume a young
+    /// unfinished scan; start when there's no cache, the cache is partial (old or broken) or stale
+    /// (7+ days); otherwise nothing.
+    enum RefreshAction: Equatable {
+        case none
+        case resume
+        case start
+    }
 
-        if hasResumableProgress {
+    static func nextAction(authorization: PHAuthorizationStatus, hasResumableProgress: Bool,
+                           cachedData: StorageAnalysisData?, now: Date) -> RefreshAction {
+        guard authorization != .notDetermined else { return .none }
+        if hasResumableProgress { return .resume }
+        guard let data = cachedData else { return .start }
+        if data.isPartial { return .start }
+        if data.isStale(at: now) { return .start }
+        return .none
+    }
+
+    func refreshIfNeeded() {
+        let action = Self.nextAction(
+            authorization: PHPhotoLibrary.authorizationStatus(for: .readWrite),
+            hasResumableProgress: hasResumableProgress,
+            cachedData: cachedData,
+            now: Date())
+        switch action {
+        case .none:
+            break
+        case .resume:
             print("[StorageAnalysis] Resuming incomplete analysis")
             resumeAnalysis()
-            return
-        }
-
-        guard let data = cachedData else {
-            startAnalysis()
-            return
-        }
-
-        if data.isPartial {   // not hasResumableProgress but still half = old or broken
-            print("[StorageAnalysis] Cached data is partial - starting fresh analysis")
-            startAnalysis()
-            return
-        }
-
-        if data.isStale {   // +7 day
+        case .start:
             startAnalysis()
         }
     }

@@ -121,7 +121,8 @@ Declare each name as a `Notification.Name` extension next to its owner, with the
   - Views re-apply in `layoutSubviews()`, e.g. `StorageAnalysisLiteView.applyHeaderLayoutVariant()`, `DashboardCard.applySizeVariant()` and `FilterCard` (how much of its text fits its own height).
   - View controllers configure in `viewDidLayoutSubviews` or `viewWillAppear`, either behind a once-flag (`didSetupLayout` in Onboarding, `didConfigureForSize` in TipJar and SimilarPhotosHelpSheet) or re-applied whenever the value changes (`appliedToolbarShowsTitles` in UndoHistory).
   - **Compact variants follow the view's own width**, not the window's, so they follow display, column and Split View changes:
-    - Cards compare `bounds.width` with `GeneralConstants.CompactContentWidth`: `fullWidthCard` (350) for full-width cards (`DashboardCard`, `StorageAnalysisLiteView`, `StorageAnalysisView`'s legend), `halfWidthCard` (167) for two-up cards (`FilterCard`'s `.link` style). Both are calibrated so 375pt iPhones get the compact look and 390pt+ the regular one.
+    - Full-width cards (`DashboardCard`, `StorageAnalysisLiteView`, `StorageAnalysisView`'s legend) compare `bounds.width` with `GeneralConstants.CompactContentWidth.fullWidthCard` (350), calibrated so 375pt iPhones get the compact look and 390pt+ the regular one.
+    - `FilterCard` follows its own height, not its width: `.link` turns tall from `Layout.tallMinimumHeight` (110) with `allowsTallVariant`, and a `.tile` under `tileMinimumHeight` packs tighter. `halfWidthCard` (167) is no longer read by app code; only `ComponentCompactVariantTests` uses it, as the two-up tile width.
     - UndoHistory's toolbar shows titles only when the widest one fits a button of the toolbar's own width.
   - Sheet detents still read `view.window?.bounds ?? view.bounds`: `<= 667` tall gets large detents.
 - **Scale** comes from `traitCollection.displayScale`.
@@ -134,7 +135,7 @@ Declare each name as a `Notification.Name` extension next to its owner, with the
 - **Tokens:** use `GeneralConstants` (`Purgio/Others/Constants.swift`) instead of new literals:
   - `EdgePadding.small` 10, `EdgePadding.medium` 16, `EdgePadding.content` 20, `EdgePadding.cardInner` 18 (cards' inner padding). Values are positive; apply the edge's sign at the constraint.
   - `CornerRadius.card` 16
-  - `CompactContentWidth.fullWidthCard` 350, `CompactContentWidth.halfWidthCard` 167
+  - `CompactContentWidth.fullWidthCard` 350, `CompactContentWidth.halfWidthCard` 167 (unused by app code, see above)
   - Vertical rail (`DuoLayout.RailPadding`, `Purgio/Others/DuoLayout.swift`): `nextToRail` 6, `bottom` 20, `cornerClearance` 18
   - `ButtonSize.small` 30, `medium` 44, `mediumLarge` 50, `large` 56
   - `Spacer.buttonBottom` 24, `Spacer.foldGap` 12 (clearance from the Duo fold region on either side: MonthReview, TipJar)
@@ -184,7 +185,7 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
     - MonthReview (`+Fold.swift`): a vertical fold splits the undo/history row (undo ends before the fold, history starts after it). In the table layout (`+TablePose.swift`; the table pose, and the upright inner display fully open) the stats and the card sit above the base: partly folded they end at the horizontal fold and the base below it holds the saved trackpad/keys choice; fully open the deck takes about 70% and the keys 30%; in the book pose the video play button moves to the larger side of the fold. Held sideways (`+Landscape.swift`), the bottom row splits at the fold (Undo + History before it, the bin button's slot after it) and the video controls split into two capsules there.
     - SimilarPhotos (`+Fold.swift`): sideways the sets in pairs, one on each side of the fold, with the bottom row under the second column; upright the summary card and a spotlight set on the raised half, the other sets and the bottom row on the base (see **Similar photos**).
     - ProcessingLoading (`+Fold.swift`): sideways the filter's glyph and name in the leading half, the meter and the bottom row in the trailing half; upright the filter on the raised half, the meter and the bottom row on the base (see **Processing loading**).
-    - DeleteBin: a vertical fold splits the grid into two equal halves on either side of the fold line (`FoldSplitFlowLayout` widens the gap there). The half with less room sets the cell size, so the other side gets a wider margin.
+    - DeleteBin: a vertical fold splits the grid into two equal halves on either side of the fold line (`FoldSplitFlowLayout` widens the gap there; `DeleteBinGridGeometry.make(…)` in its own file computes the columns, cell side, insets and split). The half with less room sets the cell size, so the other side gets a wider margin.
     - The wide "Delete All" bin button keeps to the trailing side of the fold in the book pose.
     - Settings: sideways two columns, the impact tiles, Storage and Support on one side and the settings groups and About on the other; upright a raised half (impact tiles, then Storage | Support in one row) over a base with the settings groups and About. Each pane scrolls on its own (see **Settings**).
     - Split controls the same way Home splits content: use `splittingFold` so they don't jump when the device folds, center the gap on the fold line while fully open, and clear the whole fold region (`activeFold`'s width) while folded.
@@ -193,6 +194,7 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
   - `isDuoDisplay(_ window:)`: either Duo display, from the window's traits and safe area (regular width, or compact width with a horizontal safe area). The tip jar's detents and `PrivacyShieldArtView`'s phone use it.
   - `railSide(_:in:)`: the physical side (`.left` / `.right`). The rail sits on the app's outer edge: right on the full display, left in Split View on the left half.
   - `railEdge(_:in:)`: the same as a layout edge (`.leading` / `.trailing`), for leading/trailing constraints.
+  - **Pure overloads (test seams):** each view-reading helper above calls a pure one that `PurgioTests/Layout` tests without a Duo: `isVerticalRail(tabBarSize:)`, `isDuoDisplay(horizontalSizeClass:safeAreaInsets:)`, `railSide(railFrame:in:)`, `railEdge(side:layoutDirection:)`. `FoldRegion` does the same: `fold(in:includeInactive:)` maps `reservedRegions` to `FoldRegion.Candidate`s (`frame`, `isActive`) and calls `fold(from:bounds:includeInactive:)`; also `activeFold(from:bounds:)`, `splittingFold(from:bounds:)` and the one-third rule alone, `splittingFold(fold:bounds:)`. Likewise `EmptyStateView.mode(splittingFold:isFolded:horizontalSizeClass:)` (`LayoutMode` is internal), `SegmentedBarView.segmentWidths(_:barWidth:)` and `ReviewCapsuleView.segmentHeights(values:barHeight:gap:minimumHeight:)`. Change the rule in the pure overload, never in the wrapper.
 - **Bar items are standard titled `UIBarButtonItem`s, never `customView`s.** The system can then move them into the vertical bar or the overflow menu. Give every item a `title`, even when it shows an image. Shared items live in `UIBarButtonItem+Common.swift` (`.helpItem`, `.luckyItem`, `.tableLayoutItem`). Set `visibilityPriority` (iOS 27.1) on screens with more than one item, so the frequent action overflows last.
 - **Horizontal edges come from the safe area, never the superview.**
   - Every view a view controller adds to `view` pins its sides to `view.safeAreaLayoutGuide.leadingAnchor` / `trailingAnchor`, never to `view.leadingAnchor` / `trailingAnchor`.
@@ -918,7 +920,9 @@ English is the source; Turkish is translated in full. **Translate a language com
   - **Never edit `Localizable.xcstrings` by hand.**
 - **Build phase:** "Generate Localizable.xcstrings" runs `Localization/csv_to_xcstrings.py` and **overwrites** the root `Localizable.xcstrings`.
   - Every entry is written as `extractionState: manual`, `state: translated`, and a literal `\n` becomes a newline.
-  - The phase runs **after** Resources, so a CSV change may only show up on the next build.
+  - The output is byte-for-byte what Xcode saves (keys sorted case-insensitively, `"key" : value`, no trailing newline), and the file is written only when its content changes, so neither a build nor opening it in Xcode leaves a diff.
+  - The phase runs **before** Sources and Resources, so a CSV change is in the same build.
+  - String extraction is off (`SWIFT_EMIT_LOC_STRINGS = NO` for the project, the app and the widget): Xcode must not add keys of its own (`"state" : "new"` entries). Every key comes from the CSV.
   - It writes into `SRCROOT`, which is why the app target has `ENABLE_USER_SCRIPT_SANDBOXING = NO`.
   - To regenerate by hand: `python3 Localization/csv_to_xcstrings.py --csv Localization/translations.csv --output Localizable.xcstrings`.
 - **Keys:** `<screenOrFeature>.<camelCaseKey>`, e.g. `deleteBin.binCountTitle`, `storageAnalysis.saved`, `notification.title.binHasItems`, `widget.scanningPhotos`, `common.cancel`.
@@ -1020,11 +1024,11 @@ These are real behaviors today. Don't build on them, and fix them only when aske
   - **App target build phases, in order:**
     1. Forbidden API check
     2. Localization check
-    3. Sources
-    4. Frameworks
-    5. Resources
-    6. Embed Foundation Extensions
-    7. Generate Localizable.xcstrings
+    3. Generate Localizable.xcstrings
+    4. Sources
+    5. Frameworks
+    6. Resources
+    7. Embed Foundation Extensions
 - **`xcode-select` may point at CommandLineTools.** Build with the installed Xcode (`/Applications/Xcode.app`, or `/Applications/Xcode-beta.app` where that's the one installed; it needs the iOS 27.1+ SDK for the Duo APIs):
   ```sh
   DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \

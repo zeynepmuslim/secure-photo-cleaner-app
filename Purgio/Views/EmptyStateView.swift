@@ -61,7 +61,7 @@ final class EmptyStateView: UIView {
     }
 
     /// How the board layout is arranged, picked on every layout pass from the iPhone Duo fold.
-    private enum LayoutMode {
+    enum LayoutMode {
         /// No splitting fold (phones, the cover display, Split View): the hero group centered
         /// above the actions on the baseline.
         case column
@@ -669,14 +669,25 @@ final class EmptyStateView: UIView {
 
     /// The mode for what this view sees right now, and the fold it's laid out around.
     private func currentMode() -> (mode: LayoutMode, fold: CGRect?) {
-        guard let fold = FoldRegion.splittingFold(in: self) else { return (.column, nil) }
-        let isFolded = FoldRegion.activeFold(in: self) != nil
+        let fold = FoldRegion.splittingFold(in: self)
+        let mode = Self.mode(
+            splittingFold: fold, isFolded: fold != nil && FoldRegion.activeFold(in: self) != nil,
+            horizontalSizeClass: traitCollection.horizontalSizeClass)
+        return (mode, mode == .column ? nil : fold)
+    }
+
+    /// The layout mode for a splitting fold (or none), whether the device is partly folded, and
+    /// the view's horizontal size class.
+    static func mode(
+        splittingFold fold: CGRect?, isFolded: Bool, horizontalSizeClass: UIUserInterfaceSizeClass
+    ) -> LayoutMode {
+        guard let fold = fold else { return .column }
         if fold.height > fold.width {
-            return (isFolded ? .book : .openSideways, fold)
+            return isFolded ? .book : .openSideways
         }
         // A horizontal fold only splits the inner display (regular width)
-        guard traitCollection.horizontalSizeClass == .regular else { return (.column, nil) }
-        return (isFolded ? .table : .openUpright, fold)
+        guard horizontalSizeClass == .regular else { return .column }
+        return isFolded ? .table : .openUpright
     }
 
     /// Picks the mode on every layout pass and swaps its constraint set only when it changes.

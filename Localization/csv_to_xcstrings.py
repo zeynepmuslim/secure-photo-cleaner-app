@@ -127,20 +127,43 @@ def main():
 
     strings = process_csv(csv_path)
 
-    # Sort keys alphabetically
-    sorted_strings = dict(sorted(strings.items()))
-
     xcstrings = {
         "sourceLanguage": "en",
-        "strings": sorted_strings,
+        "strings": strings,
         "version": "1.1",
     }
+    content = to_xcode_json(xcstrings)
+
+    # Leave the file alone when nothing changed, so a build never touches it (no diff, no
+    # needless resource rebuild)
+    if os.path.exists(output_path):
+        with open(output_path, "r", encoding="utf-8") as f:
+            if f.read() == content:
+                print(f"{output_path} is up to date ({len(strings)} keys).")
+                return
 
     with open(output_path, "w", encoding="utf-8") as f:
-        json.dump(xcstrings, f, ensure_ascii=False, indent=2)
-        f.write("\n")
+        f.write(content)
 
-    print(f"Generated {output_path} with {len(sorted_strings)} keys.")
+    print(f"Generated {output_path} with {len(strings)} keys.")
+
+
+def sorted_like_xcode(value):
+    """Every object's keys in Xcode's order: case-insensitive, as it saves a String Catalog."""
+    if isinstance(value, dict):
+        return {
+            key: sorted_like_xcode(value[key])
+            for key in sorted(value, key=lambda k: (k.lower(), k))
+        }
+    if isinstance(value, list):
+        return [sorted_like_xcode(item) for item in value]
+    return value
+
+
+def to_xcode_json(value):
+    """The catalog exactly as Xcode writes it: 2-space indent, `"key" : value`, raw UTF-8,
+    no trailing newline. Opening and saving it in Xcode then changes nothing."""
+    return json.dumps(sorted_like_xcode(value), ensure_ascii=False, indent=2, separators=(",", " : "))
 
 
 if __name__ == "__main__":

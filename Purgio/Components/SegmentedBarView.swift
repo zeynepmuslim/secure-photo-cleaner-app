@@ -34,7 +34,7 @@ final class SegmentedBarView: UIView {
     private var lastKnownWidth: CGFloat = 0
 
     /// A segment with a non-zero share is at least this wide, so a tiny share still shows.
-    private let minimumSegmentWidth: CGFloat = 4
+    static let minimumSegmentWidth: CGFloat = 4
 
     var separatorWidth: CGFloat = 2 {
         didSet {
@@ -169,14 +169,19 @@ final class SegmentedBarView: UIView {
     /// Proportional widths, with every non-zero segment raised to `minimumSegmentWidth`; the
     /// extra width comes from the largest segment, so the total stays `barWidth`.
     private func segmentWidths(_ segments: [Segment], barWidth: CGFloat) -> [CGFloat] {
+        Self.segmentWidths(segments, barWidth: barWidth)
+    }
+
+    /// The width math on its own, for a bar `barWidth` wide.
+    static func segmentWidths(_ segments: [Segment], barWidth: CGFloat) -> [CGFloat] {
         var widths = segments.map { barWidth * $0.percentage }
         guard let largestIndex = widths.indices.max(by: { widths[$0] < widths[$1] }) else { return widths }
 
         var deficit: CGFloat = 0
         for index in widths.indices where index != largestIndex {
-            if segments[index].percentage > 0 && widths[index] < minimumSegmentWidth {
-                deficit += minimumSegmentWidth - widths[index]
-                widths[index] = minimumSegmentWidth
+            if segments[index].percentage > 0 && widths[index] < Self.minimumSegmentWidth {
+                deficit += Self.minimumSegmentWidth - widths[index]
+                widths[index] = Self.minimumSegmentWidth
             }
         }
         widths[largestIndex] = max(0, widths[largestIndex] - deficit)

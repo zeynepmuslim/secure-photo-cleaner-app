@@ -194,11 +194,11 @@
 			buildPhases = (
 				D7FA11A12FB0000100C0DE01 /* Forbidden API check */,
 				D7FA11A22FB0000100C0DE01 /* Localization check */,
+				D7D664532F897FF900C9E13A /* Generate Localizable.xcstrings */,
 				D71132962F088869006A030E /* Sources */,
 				D71132972F088869006A030E /* Frameworks */,
 				D71132982F088869006A030E /* Resources */,
 				D7E939472F2BFBE0002BE331 /* Embed Foundation Extensions */,
-				D7D664532F897FF900C9E13A /* Generate Localizable.xcstrings */,
 			);
 			buildRules = (
 			);
@@ -372,24 +372,22 @@
 /* Begin PBXShellScriptBuildPhase section */
 		D7D664532F897FF900C9E13A /* Generate Localizable.xcstrings */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			inputFileListPaths = (
 			);
 			inputPaths = (
-				"$(SRCROOT)/Localization/translations.csv",
-				"$(SRCROOT)/Localization/csv_to_xcstrings.py",
 			);
 			name = "Generate Localizable.xcstrings";
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(DERIVED_FILE_DIR)/Localizable.xcstrings",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Type a script or drag a script file from your workspace to insert its path.\npython3 \"${SRCROOT}/Localization/csv_to_xcstrings.py\" --csv \"${SRCROOT}/Localization/translations.csv\" --output \"${SRCROOT}/Localizable.xcstrings\"\n";
+			shellScript = "python3 \"${SRCROOT}/Localization/csv_to_xcstrings.py\" --csv \"${SRCROOT}/Localization/translations.csv\" --output \"${SRCROOT}/Localizable.xcstrings\"\n";
 		};
 		D7FA11A12FB0000100C0DE01 /* Forbidden API check */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -514,7 +512,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
-				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -553,7 +551,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
-				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -621,7 +619,7 @@
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
-				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
 			name = Debug;
@@ -681,7 +679,7 @@
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
-				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
@@ -788,7 +786,7 @@
 				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -819,7 +817,7 @@
 				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";

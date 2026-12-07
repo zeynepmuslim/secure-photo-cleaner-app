@@ -107,8 +107,8 @@ final class DeleteBinViewController: UIViewController {
 
     private lazy var collectionView: UICollectionView = {
         let layout = FoldSplitFlowLayout()
-        layout.minimumInteritemSpacing = GridGeometry.spacing
-        layout.minimumLineSpacing = GridGeometry.spacing
+        layout.minimumInteritemSpacing = DeleteBinGridGeometry.spacing
+        layout.minimumLineSpacing = DeleteBinGridGeometry.spacing
         layout.sectionInset = UIEdgeInsets(top: 2, left: 2, bottom: 2, right: 2)
         // Keep thumbnails out of side safe areas (vertical bars on iPhone Duo)
         layout.sectionInsetReference = .fromSafeArea
@@ -166,7 +166,7 @@ final class DeleteBinViewController: UIViewController {
 
     private var photoAssets: [PHAsset] = []
     private var thumbnailSize: CGSize = .zero
-    private var lastGridGeometry: GridGeometry?
+    private var lastGridGeometry: DeleteBinGridGeometry?
     private var skeletonLeadingConstraint: NSLayoutConstraint?
     private var skeletonTrailingConstraint: NSLayoutConstraint?
     private var headerCenterXConstraint: NSLayoutConstraint?
@@ -636,53 +636,17 @@ final class DeleteBinViewController: UIViewController {
         return width / 4 > 180 ? 6 : 4
     }
 
-    /// Item size and physical side insets of the grid.
-    private struct GridGeometry: Equatable {
-        static let spacing: CGFloat = 2
-
-        var columns: Int
-        var side: CGFloat
-        var leftInset: CGFloat
-        var rightInset: CGFloat
-        /// Collection view x where the right half starts, when the grid splits at a fold.
-        var splitX: CGFloat?
-        /// Space added to the gap at `splitX` (0 while the device is fully open).
-        var extraGap: CGFloat = 0
-    }
-
-    /// The regular grid inside `gridSideInsets`. With a vertical iPhone Duo fold across it
-    /// (regular width, even column count), the two halves sit on either side of the fold
-    /// line instead: the regular 2pt gap centered on it while fully open, the whole fold
-    /// region while folded, so no thumbnail sits on the fold.
-    private var gridGeometry: GridGeometry {
-        let spacing = GridGeometry.spacing
-        let base = gridSideInsets
+    /// The regular grid inside `gridSideInsets`, or split at a vertical iPhone Duo fold
+    /// (see `DeleteBinGridGeometry.make`).
+    private var gridGeometry: DeleteBinGridGeometry {
         let width = gridContentWidth
-        let columns = Int(gridColumnCount(for: width))
-        let regularSide = floor((width - base.left - base.right - CGFloat(columns - 1) * spacing) / CGFloat(columns))
-        let regular = GridGeometry(columns: columns, side: regularSide, leftInset: base.left, rightInset: base.right)
-
-        guard columns.isMultiple(of: 2), traitCollection.horizontalSizeClass == .regular,
-              let fold = FoldRegion.splittingFold(in: view), fold.height > fold.width else { return regular }
-
-        let gap = FoldRegion.activeFold(in: view).map { max(spacing, $0.width) } ?? spacing
-        let safeLeft = view.safeAreaInsets.left
-        // Grid coordinates: from the safe area's left edge (`sectionInsetReference = .fromSafeArea`)
-        let foldCenter = fold.midX - safeLeft
-        let halfColumns = CGFloat(columns / 2)
-        let halfRoom = min(foldCenter - gap / 2 - base.left, width - base.right - (foldCenter + gap / 2))
-        let side = floor((halfRoom - (halfColumns - 1) * spacing) / halfColumns)
-        guard side > 0 else { return regular }
-
-        let halfWidth = halfColumns * side + (halfColumns - 1) * spacing
-        let leftInset = foldCenter - gap / 2 - halfWidth
-        let extraGap = gap - spacing
-        // The flow layout sees the regular spacing everywhere; the right inset leaves room
-        // for the right half's shift
-        let rightInset = width - leftInset - CGFloat(columns) * side - CGFloat(columns - 1) * spacing - extraGap
-        return GridGeometry(
-            columns: columns, side: side, leftInset: leftInset, rightInset: rightInset,
-            splitX: safeLeft + leftInset + halfWidth + spacing / 2, extraGap: extraGap)
+        let fold = FoldRegion.splittingFold(in: view)
+        return DeleteBinGridGeometry.make(
+            columns: Int(gridColumnCount(for: width)), width: width, insets: gridSideInsets,
+            verticalFoldMidX: fold.flatMap { $0.height > $0.width ? $0.midX : nil },
+            activeFoldWidth: FoldRegion.activeFold(in: view)?.width,
+            safeLeft: view.safeAreaInsets.left,
+            isRegularWidth: traitCollection.horizontalSizeClass == .regular)
     }
 
     private func calculateThumbnailSize() {

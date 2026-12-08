@@ -763,35 +763,13 @@ extension SimilarSetCardView: UICollectionViewDataSource, UICollectionViewDelega
 // MARK: - Preview
 
 #if DEBUG
-    import SwiftUI
+@available(iOS 17.0, *)
+#Preview("Not confirmed", traits: .fixedLayout(width: 394, height: 262)) {
+    PreviewCatalog.similarSetCardView.make("Not confirmed")
+}
 
-    private struct SimilarSetCardPreview: UIViewRepresentable {
-        let isConfirmed: Bool
-
-        func makeUIView(context: Context) -> SimilarSetCardView {
-            let card = SimilarSetCardView()
-            card.configure(
-                index: 2, signature: "preview", assets: [], bestAssetId: nil, states: [:],
-                sizes: nil, isConfirmed: isConfirmed)
-            return card
-        }
-
-        func updateUIView(_ uiView: SimilarSetCardView, context: Context) {}
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("Not confirmed") {
-        SimilarSetCardPreview(isConfirmed: false)
-            .frame(height: 230)
-            .padding()
-            .background(Color(.systemGroupedBackground))
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("Confirmed") {
-        SimilarSetCardPreview(isConfirmed: true)
-            .frame(height: 64)
-            .padding()
-            .background(Color(.systemGroupedBackground))
-    }
+@available(iOS 17.0, *)
+#Preview("Confirmed", traits: .fixedLayout(width: 394, height: 96)) {
+    PreviewCatalog.similarSetCardView.make("Confirmed")
+}
 #endif

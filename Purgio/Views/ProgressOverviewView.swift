@@ -100,31 +100,18 @@ final class ProgressOverviewView: UIView {
 // MARK: - Preview
 
 #if DEBUG
-    import SwiftUI
+@available(iOS 17.0, *)
+#Preview("In progress", traits: .fixedLayout(width: 394, height: 512)) {
+    PreviewCatalog.progressOverviewView.make("In progress")
+}
 
-    @available(iOS 17.0, *)
-    private struct ProgressOverviewPreview: UIViewRepresentable {
-        let state: ProgressOverviewState
+@available(iOS 17.0, *)
+#Preview("Done", traits: .fixedLayout(width: 394, height: 512)) {
+    PreviewCatalog.progressOverviewView.make("Done")
+}
 
-        func makeUIView(context: Context) -> ProgressOverviewView {
-            let view = ProgressOverviewView()
-            view.update(with: state)
-            return view
-        }
-
-        func updateUIView(_ uiView: ProgressOverviewView, context: Context) {}
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("Progress overview") {
-        HStack(spacing: 20) {
-            ProgressOverviewPreview(
-                state: .init(reviewed: 21, total: 29, deleted: 5, kept: 13, stored: 3, isVideo: false))
-            ProgressOverviewPreview(
-                state: .init(reviewed: 12, total: 12, deleted: 4, kept: 8, stored: 0, isVideo: true))
-        }
-        .frame(height: 480)
-        .padding(20)
-        .background(Color(UIColor.mainBackground))
-    }
+@available(iOS 17.0, *)
+#Preview("No total", traits: .fixedLayout(width: 394, height: 512)) {
+    PreviewCatalog.progressOverviewView.make("No total")
+}
 #endif

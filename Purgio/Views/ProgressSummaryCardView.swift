@@ -82,35 +82,28 @@ final class ProgressSummaryCardView: UIView {
 // MARK: - Preview
 
 #if DEBUG
-    import SwiftUI
+@available(iOS 17.0, *)
+#Preview("In progress", traits: .fixedLayout(width: 394, height: 200)) {
+    PreviewCatalog.progressSummaryCardView.make("In progress")
+}
 
-    @available(iOS 17.0, *)
-    private struct ProgressSummaryCardPreview: UIViewRepresentable {
-        let state: ProgressOverviewState
+@available(iOS 17.0, *)
+#Preview("Not started", traits: .fixedLayout(width: 394, height: 200)) {
+    PreviewCatalog.progressSummaryCardView.make("Not started")
+}
 
-        func makeUIView(context: Context) -> ProgressSummaryCardView {
-            let view = ProgressSummaryCardView()
-            view.update(with: state)
-            return view
-        }
+@available(iOS 17.0, *)
+#Preview("Done", traits: .fixedLayout(width: 394, height: 200)) {
+    PreviewCatalog.progressSummaryCardView.make("Done")
+}
 
-        func updateUIView(_ uiView: ProgressSummaryCardView, context: Context) {}
-    }
+@available(iOS 17.0, *)
+#Preview("No total", traits: .fixedLayout(width: 394, height: 200)) {
+    PreviewCatalog.progressSummaryCardView.make("No total")
+}
 
-    @available(iOS 17.0, *)
-    #Preview("Progress summary card") {
-        VStack(spacing: 10) {
-            ProgressSummaryCardPreview(
-                state: .init(reviewed: 8, total: 92, deleted: 2, kept: 3, stored: 3, isVideo: false))
-            ProgressSummaryCardPreview(
-                state: .init(reviewed: 0, total: 92, deleted: 0, kept: 0, stored: 0, isVideo: false))
-            ProgressSummaryCardPreview(
-                state: .init(reviewed: 12, total: 12, deleted: 4, kept: 8, stored: 0, isVideo: true))
-            ProgressSummaryCardPreview(
-                state: .init(reviewed: 0, total: 0, deleted: 0, kept: 0, stored: 0, isVideo: false))
-        }
-        .frame(height: 690)
-        .padding(20)
-        .background(Color(UIColor.mainBackground))
-    }
+@available(iOS 17.0, *)
+#Preview("Compact", traits: .fixedLayout(width: 367, height: 140)) {
+    PreviewCatalog.progressSummaryCardView.make("Compact")
+}
 #endif

@@ -31,6 +31,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             image: UIImage(systemName: "house"),
             selectedImage: UIImage(systemName: "house.fill")
         )
+        dashboardNavController.tabBarItem.accessibilityIdentifier = "tab.home"
 
         // Photos tab
         let photosViewController = MonthsListViewController(mediaType: .image)
@@ -40,6 +41,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             image: UIImage(systemName: "photo"),
             selectedImage: UIImage(systemName: "photo.fill")
         )
+        photosNavController.tabBarItem.accessibilityIdentifier = "tab.photos"
 
         // Videos tab
         let videosViewController = MonthsListViewController(mediaType: .video)
@@ -49,6 +51,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             image: UIImage(systemName: "video"),
             selectedImage: UIImage(systemName: "video.fill")
         )
+        videosNavController.tabBarItem.accessibilityIdentifier = "tab.videos"
 
         // Settings tab
         let settingsViewController = SettingsViewController()
@@ -58,6 +61,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             image: UIImage(systemName: "gearshape"),
             selectedImage: UIImage(systemName: "gearshape.fill")
         )
+        settingsNavController.tabBarItem.accessibilityIdentifier = "tab.settings"
 
         // Tab bar controller
         let tabBarController = MainTabBarController()

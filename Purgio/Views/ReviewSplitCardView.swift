@@ -166,22 +166,13 @@ final class ReviewSplitCardView: UIView {
 // MARK: - Preview
 
 #if DEBUG
-import SwiftUI
+@available(iOS 17.0, *)
+#Preview("Split", traits: .fixedLayout(width: 394, height: 140)) {
+    PreviewCatalog.reviewSplitCardView.make("Split")
+}
 
 @available(iOS 17.0, *)
-#Preview {
-    let card = ReviewSplitCardView()
-    card.configure(deleted: 21, kept: 63, stored: 8)
-    card.translatesAutoresizingMaskIntoConstraints = false
-
-    let container = UIView()
-    container.backgroundColor = .mainBackground
-    container.addSubview(card)
-    NSLayoutConstraint.activate([
-        card.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 20),
-        card.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -20),
-        card.centerYAnchor.constraint(equalTo: container.centerYAnchor)
-    ])
-    return container
+#Preview("Narrow", traits: .fixedLayout(width: 300, height: 140)) {
+    PreviewCatalog.reviewSplitCardView.make("Narrow")
 }
 #endif

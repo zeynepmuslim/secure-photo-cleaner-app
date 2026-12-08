@@ -1223,37 +1223,23 @@ final class TipJarViewController: UIViewController {
 // MARK: - Preview
 
 #if DEBUG
-import SwiftUI
-
 @available(iOS 17.0, *)
-private struct TipJarPreview: UIViewControllerRepresentable {
-    let state: TipJarViewController.PreviewState
-
-    func makeUIViewController(context: Context) -> TipJarViewController {
-        TipJarViewController(previewState: state)
-    }
-
-    func updateUIViewController(_ uiViewController: TipJarViewController, context: Context) {}
+#Preview("Normal") {
+    PreviewCatalog.tipJar.make("Normal")
 }
 
 @available(iOS 17.0, *)
-#Preview("Tip Jar — Normal") {
-    TipJarPreview(state: .normal)
-        .preferredColorScheme(.light)
+#Preview("Internet gate") {
+    PreviewCatalog.tipJar.make("Internet gate")
 }
 
 @available(iOS 17.0, *)
-#Preview("Tip Jar — Internet Gate") {
-    TipJarPreview(state: .gate)
+#Preview("Success") {
+    PreviewCatalog.tipJar.make("Success")
 }
 
 @available(iOS 17.0, *)
-#Preview("Tip Jar — Success") {
-    TipJarPreview(state: .success)
-}
-
-@available(iOS 17.0, *)
-#Preview("Tip Jar — Failed") {
-    TipJarPreview(state: .failed)
+#Preview("Failed") {
+    PreviewCatalog.tipJar.make("Failed")
 }
 #endif

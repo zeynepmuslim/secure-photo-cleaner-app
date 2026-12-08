@@ -326,6 +326,7 @@ final class MonthFilterCardsViewController: UIViewController {
     private func setupUI() {
         configureCards()
         continueButton.addTarget(self, action: #selector(allPhotosCardTapped), for: .touchUpInside)
+        continueButton.accessibilityIdentifier = "monthHub.continue"
 
         embeddedTitleLabel.text = monthTitle
         embeddedInfoButton.isHidden = true
@@ -618,6 +619,7 @@ final class MonthFilterCardsViewController: UIViewController {
                 tintColor: filter.cardTint(mediaType: mediaType),
                 style: filter == .allContent ? .row : .tile)
             card.addTarget(self, action: #selector(filterCardTapped(_:)), for: .touchUpInside)
+            card.accessibilityIdentifier = "filterCard.\(filter.rawValue)"
         }
     }
 

@@ -50,8 +50,8 @@ Purgio is **plain UIKit MVC**. There are no view models, coordinators, routers o
 
 ### Dependencies: `.shared` singletons
 Dependencies are `final class` singletons with `static let shared` and `private init()`. The one exception is `EyeBlinkDetector`, whose `init` is internal.
-- **Test seams:** stores and managers with a JSON file or `UserDefaults` also have an internal designated `init(directory:)` / `init(defaults:)`; their `private convenience init()` builds `.shared` from it. App code never calls these inits. Their test-only `flush()` (write the debounced change now) sits inside `#if DEBUG`.
-- View controllers either cache them (`private let statsStore = StatsStore.shared`) or call `.shared` inline.
+- **Test seams:** stores and managers with a JSON file or `UserDefaults` also have an internal designated `init(directory:)` / `init(defaults:)` (`EyeBlinkDetector`: `init(cacheDirectory:)`, paths from `StoragePaths`); their `private convenience init()` builds `.shared` from it. Shipping code never calls these inits; only tests and the DEBUG `PreviewStores` (`Purgio/PreviewSupport/`) do. Their test-only `flush()` (write the debounced change now) sits inside `#if DEBUG`.
+- View controllers either cache them (`private let statsStore = StatsStore.shared`) or call `.shared` inline. A screen whose stores a preview or test swaps takes them as init parameters with `.shared` defaults: `SettingsViewController.init(settingsStore:statsStore:storedStore:)`, `LuckyPickerSheetViewController.init(reviewProgressStore:)`; so does `DashboardCardManager.init(defaults:statsStore:progressStore:)`. Seam rules: `.claude/rules/testing.md`.
 - Don't create a singleton for screen state. Add one only for app-wide state or a PhotoKit / OS wrapper.
 
 | Singleton | Owns |
@@ -826,14 +826,14 @@ There is **one global `FloatingBinButton`**, owned by `MainTabBarController` and
   - `.count(n)`: the plain bin count.
   - `.increment(n)`: "+n" during a review session.
   - `.wide`: "Delete All" / "Delete" on DeleteBin.
-  - Morph with `morphToWide` / `morphToCompact`. Counts use a monospaced digit font. In a slot (`setFitsSlot(_:)`, set by `setBinButtonPlacement`) the side insets drop to `EdgePadding.small`, the title stays on one line and counts above 99 show "99+" (increments stay `compactFormatted`). `FloatingBinButton.slotWidth(forCount:)` measures the width a slot needs for a count, for screens that size the slot to the button. The `accessibilityIdentifier` is `floatingBinButton`.
+  - Morph with `morphToWide` / `morphToCompact`. Counts use a monospaced digit font. In a slot (`setFitsSlot(_:)`, set by `setBinButtonPlacement`) the side insets drop to `EdgePadding.small`, the title stays on one line and counts above 99 show "99+" (increments stay `compactFormatted`). `FloatingBinButton.slotWidth(forCount:)` measures the width a slot needs for a count, for screens that size the slot to the button. The `accessibilityIdentifier` is `floatingBinButton` (the UI tests read its label: "+N" in a deck, "Delete All" in the bin).
 - **Screens drive it through `FloatingBinButtonController`:**
   ```swift
   private var binController: FloatingBinButtonController? { tabBarController as? FloatingBinButtonController }
   binController?.configureBinButton(mode: .count(n), monthKey: monthKey, monthTitle: monthTitle,
                                     tapHandler: { [weak self] in self?.handleBinTap() })
   ```
-  - Other methods: `configureWideBinButton(title:monthKey:monthTitle:tapHandler:)`, `showBinButton()`, `hideBinButton()`, `setBinButtonSuppressed(_:)` (hides the button while an empty or finished state's own bottom row takes its place; every push, pop and tab switch turns it off, so a screen suppresses again in `viewDidAppear`).
+  - Other methods: `configureWideBinButton(title:monthKey:monthTitle:tapHandler:)`, `showBinButton()`, `hideBinButton()`, `setBinButtonSuppressed(_:)` (hides the button while an empty or finished state's own bottom row takes its place; every push, pop and tab switch turns it off, so a screen suppresses again in `viewDidAppear`). A suppressed button stays hidden when its wide title changes: `MainTabBarController.setWideBinTitle(_:enabled:)` puts its alpha back to 0, since the button's own disabled dimming would undo the suppression (after Remove emptied the bin, "Delete All" showed over the empty state's button).
   - Configure it in `viewWillAppear`. MonthReview and SimilarPhotos hide it when they're popped.
 - **Visibility:** hidden on the Home and Settings tabs, unless the top view controller is MonthReview, MonthFilterCards, ProcessingLoading, DeleteBin or SimilarPhotos (Lucky and dashboard pushes). It isn't updated during an animated transition.
 - **Mode changes:**
@@ -954,9 +954,13 @@ English is the source; Turkish is translated in full. **Translate a language com
 
 - **Dev menu:** `MainTabBarController`'s `#if DEBUG` extension, opened by shaking the device. It schedules test notifications (5 s and 60 s), shows the pending count, and has "Dev Menu Kapat" (hide until relaunch). Its strings are Turkish.
   - **That extension overrides `viewDidAppear`, so the main class body must not override it**, or the Debug build breaks.
-- **Previews:** every UI file ends with `#if DEBUG` → `import SwiftUI` → `@available(iOS 17.0, *) #Preview(...)`, using `UIViewRepresentable` wrappers.
-  - Preview and debug hooks: `init(previewState:)` (TipJar), `init(debugImage:)` (StoreTutorial), `configureForEmptyPreview()` (DeleteBin), and the storage views' `setDebug…`.
+- **Previews:** every UI file ends with `#if DEBUG` → `@available(iOS 17.0, *) #Preview(...)`.
+  - **Catalog files** (21 so far) have one UIKit `#Preview` per state, no `import SwiftUI`, sized like the catalog's state: `#Preview("Loaded", traits: .fixedLayout(width: 394, height: 192)) { PreviewCatalog.storageAnalysisLiteView.make("Loaded") }`. A new state goes into `PreviewCatalog` first, then gets a `#Preview` that calls `make`; the snapshot tests pick it up.
+  - Files not migrated yet keep the old shape (`import SwiftUI` + `UIViewRepresentable` wrappers). Move a file to the catalog when you touch its previews, unless it needs PhotoKit (see `.claude/rules/testing.md`).
+  - **`Purgio/PreviewSupport/`** holds the catalog (`PreviewCatalog`, `PreviewSamples`, `PreviewStores`, `UIViewController+Preview`). Every file is `#if DEBUG`, and the folder is excluded from Release by `EXCLUDED_SOURCE_FILE_NAMES = "*/PreviewSupport/*"` on the app target's Release config.
+  - Preview and debug hooks: `init(previewState:)` (TipJar, StorageAnalysisBottomSheet), `HomeViewController.init(preview:)`, `LuckyPickerSheetViewController.init(previewMonths:reviewProgressStore:)`, `SettingsViewController.previewStorageState`, `init(debugImage:)` (StoreTutorial), `configureForEmptyPreview()` (DeleteBin), and the storage views' `setDebug…`.
   - Keep preview-only code inside `#if DEBUG`.
+- **`UITestingLaunchMode`** (`Application/UITestingLaunchMode.swift`): the `-uiTesting` launch argument resets the app's data for UI tests; it does nothing in Release. `AppDelegate.isRunningUnitTests` skips the startup work and `SceneDelegate`'s window under unit tests (see `.claude/rules/testing.md`).
 - `ReminderNotificationService`'s DEBUG extension adds `scheduleTestNotification(afterSeconds:)` and `getPendingCount`.
 - Turn on `iCloudSyncLogger` by setting `shouldLog = true` locally. Never commit it on.
 
@@ -1017,9 +1021,10 @@ These are real behaviors today. Don't build on them, and fix them only when aske
 
 ## Building and testing
 
-- **Project:** Xcode project `Purgio.xcodeproj`, objectVersion 77, no Swift packages.
-  - **File-system synchronized groups:** new `.swift` files under `Purgio/` or `StorageAnalysisWidget/` join their target automatically. Build phases and frameworks still live in the pbxproj.
-  - **Schemes:** `Purgio` (app) and `StorageAnalysisWidgetExtension`.
+- **Project:** Xcode project `Purgio.xcodeproj`, objectVersion 77. The app and the widget link no Swift package.
+  - **The one package exception:** swift-snapshot-testing (`SnapshotTesting`, `from: 1.19.0`), linked to the `PurgioTests` target only. Never link it, or any other package, to the app or the widget.
+  - **File-system synchronized groups:** new `.swift` files under `Purgio/`, `StorageAnalysisWidget/`, `PurgioTests/` or `PurgioUITests/` join their target automatically. Build phases and frameworks still live in the pbxproj.
+  - **Schemes:** `Purgio` (app; its test action runs `PurgioTests` and `PurgioUITests`) and `StorageAnalysisWidgetExtension`.
   - **Frameworks** linked explicitly in the app target: StoreKit and PhotosUI (keep it). The widget links SwiftUI and WidgetKit.
   - **App target build phases, in order:**
     1. Forbidden API check
@@ -1036,8 +1041,13 @@ These are real behaviors today. Don't build on them, and fix them only when aske
     -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO
   ```
 - **The checks run by hand:** `Scripts/forbidden-api-check.sh` and `Scripts/localization-check.sh`.
-- **Unit tests:** `Scripts/test.sh` finds the Xcode (`DEVELOPER_DIR`, else Xcode.app, else Xcode-beta.app) and the simulator (`PURGIO_TEST_DESTINATION`, else the first installed of iPhone 17 and iPhone Duo), and skips the snapshot and UI tests.
-- **Tests:** unit tests are in `PurgioTests` (Swift Testing; see `Docs/Testing-Plan.md`), UI tests in `PurgioUITests`. There is no linter. Tests don't replace building the change and running it in the simulator:
+- **Testing** (the details live in `.claude/rules/testing.md` and `.claude/rules/snapshot-tests.md`; the plan's history in `Docs/Testing-Plan.md`):
+  - `PurgioTests`: unit, layout, localization and snapshot tests (Swift Testing, hosted by the app). `PurgioUITests`: XCUITest flows.
+  - `Scripts/test.sh`: the unit tests. It finds the Xcode (`DEVELOPER_DIR`, else Xcode.app, else Xcode-beta.app) and the simulator (`PURGIO_TEST_DESTINATION`, else the first installed of iPhone 17 and iPhone Duo), and skips the snapshot and UI tests.
+  - `Scripts/snapshots.sh record|verify`: the snapshot tests, run only when asked, against references kept local in the git-ignored `TestSnapshots/`.
+  - `Scripts/seed-simulator-photos.sh <udid>`: seeds a simulator's library from `PurgioUITests/Fixtures/Media/` before the UI tests (the fixtures come from `Scripts/generate-ui-test-fixtures.py`).
+  - There is no linter.
+- **Tests don't replace building the change and running it in the simulator:**
   - UI changes: the iPhone 17 and both iPhone Duo displays, in light and dark (see **iPhone Duo → Verifying**).
   - Deployment-target-sensitive code also needs a check on the oldest simulator runtime you have.
 - **Simulator limits:** the simulator has no iCloud Photos, so iCloud paths need a device with Optimize iPhone Storage on. Live Activities and background tasks are best checked on a device.

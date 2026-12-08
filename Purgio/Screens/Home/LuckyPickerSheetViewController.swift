@@ -282,7 +282,7 @@ final class LuckyPickerSheetViewController: UIViewController {
     private var occlusionRows: [OcclusionRow] = []
 
     private let photoLibraryService = PhotoLibraryService.shared
-    private let reviewProgressStore = ReviewProgressStore.shared
+    private let reviewProgressStore: ReviewProgressStore
 
     private var photoMonths: [MonthOption] = []
     private var videoMonths: [MonthOption] = []
@@ -334,10 +334,29 @@ final class LuckyPickerSheetViewController: UIViewController {
 
     // MARK: - Lifecycle
 
-    override init(nibName nibNameOrNil: String?, bundle nibBundleOrNil: Bundle?) {
+    /// The store is a parameter for previews and tests; the app uses the default.
+    init(reviewProgressStore: ReviewProgressStore = .shared) {
+        self.reviewProgressStore = reviewProgressStore
         super.init(nibName: nil, bundle: nil)
         configureSheet()
     }
+
+    #if DEBUG
+    /// Previews only: the months and subtype counts PhotoKit would give
+    struct PreviewMonths {
+        var photos: [MonthOption]
+        var videos: [MonthOption]
+        var subtypeCounts: [FilterContext: [String: Int]] = [:]
+    }
+
+    private var previewMonths: PreviewMonths?
+
+    /// Previews only: the sheet with fixed months instead of the library's buckets
+    convenience init(previewMonths: PreviewMonths, reviewProgressStore: ReviewProgressStore = .shared) {
+        self.init(reviewProgressStore: reviewProgressStore)
+        self.previewMonths = previewMonths
+    }
+    #endif
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
@@ -348,7 +367,19 @@ final class LuckyPickerSheetViewController: UIViewController {
         applyBlurredBackground()
         setupUI()
         setupConstraint()
+        #if DEBUG
+        if let previewMonths {
+            photoMonths = previewMonths.photos
+            videoMonths = previewMonths.videos
+            didLoadBuckets()
+            subtypeCounts = previewMonths.subtypeCounts
+            didLoadMonths()
+        } else {
+            loadMonths()
+        }
+        #else
         loadMonths()
+        #endif
 
         if #available(iOS 17.0, *) {
             registerForTraitChanges([UITraitUserInterfaceStyle.self]) {
@@ -1543,25 +1574,13 @@ private final class WheelRowView: UIView {
 }
 
 #if DEBUG
-    import SwiftUI
+@available(iOS 17.0, *)
+#Preview("Months", traits: .fixedLayout(width: 375, height: 300)) {
+    PreviewCatalog.luckyPicker.make("Months")
+}
 
-    @available(iOS 17.0, *)
-    private struct LuckyPickerSheetViewControllerPreview:
-        UIViewControllerRepresentable
-    {
-        func makeUIViewController(context: Context) -> LuckyPickerSheetViewController {
-            return LuckyPickerSheetViewController()
-        }
-
-        func updateUIViewController(_ uiViewController: LuckyPickerSheetViewController, context: Context) {}
-    }
-
-    @available(iOS 17.0, *)
-    #Preview(
-        "Lucky Picker Sheet",
-        traits: .fixedLayout(width: 375, height: 300)
-    ) {
-        LuckyPickerSheetViewControllerPreview()
-            .ignoresSafeArea()
-    }
+@available(iOS 17.0, *)
+#Preview("No months", traits: .fixedLayout(width: 375, height: 300)) {
+    PreviewCatalog.luckyPicker.make("No months")
+}
 #endif

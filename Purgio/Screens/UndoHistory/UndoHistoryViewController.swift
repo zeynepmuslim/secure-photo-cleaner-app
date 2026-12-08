@@ -161,6 +161,7 @@ final class UndoHistoryViewController: UIViewController {
         let tabel = UITableView(frame: .zero, style: .insetGrouped)
         tabel.translatesAutoresizingMaskIntoConstraints = false
         tabel.register(UndoHistoryCell.self, forCellReuseIdentifier: "UndoHistoryCell")
+        tabel.accessibilityIdentifier = "undoHistory.table"
         tabel.separatorStyle = .singleLine
         tabel.backgroundColor = .clear
         tabel.rowHeight = UITableView.automaticDimension

@@ -100,6 +100,7 @@ final class DeleteBinViewController: UIViewController {
         label.layer.cornerRadius = 16
         label.layer.cornerCurve = .continuous
         label.layer.masksToBounds = true
+        label.accessibilityIdentifier = "deleteBin.header"
         return label
     }()
 
@@ -119,6 +120,7 @@ final class DeleteBinViewController: UIViewController {
         collectionView.contentInset = UIEdgeInsets(top: 50, left: 0, bottom: 100, right: 0)
         collectionView.scrollIndicatorInsets = collectionView.contentInset
         collectionView.useSoftTopEdgeEffect()
+        collectionView.accessibilityIdentifier = "deleteBin.grid"
         return collectionView
     }()
 
@@ -137,6 +139,7 @@ final class DeleteBinViewController: UIViewController {
             style: .prominent,
             backgroundColor: .systemBlue
         )
+        button.accessibilityIdentifier = "deleteBin.remove"
         return button
     }()
 
@@ -388,6 +391,7 @@ final class DeleteBinViewController: UIViewController {
             action: #selector(handleEditTap)
         )
         editButton.title = Strings.editMode
+        editButton.accessibilityIdentifier = "deleteBin.edit"
 
         guard filterMonthKey != nil else {
             navigationItem.rightBarButtonItems = [editButton]

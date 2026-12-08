@@ -165,7 +165,7 @@ class MainTabBarController: UITabBarController, UINavigationControllerDelegate {
             // If a VC is controlling the button (customTapHandler set), don't override its title
             if customTapHandler == nil {
                 savedMode = nil
-                binButton.setWideTitle(Strings.deleteAll, enabled: deleteBinStore.count > 0)
+                setWideBinTitle(Strings.deleteAll, enabled: deleteBinStore.count > 0)
             }
             updateVisibility()
             return
@@ -291,7 +291,7 @@ extension MainTabBarController: UITabBarControllerDelegate {
             // Save the current mode before morphing to wide
             savedMode = binButton.currentMode
             morphButtonToWide()
-            binButton.setWideTitle(Strings.deleteAll, enabled: deleteBinStore.count > 0)
+            setWideBinTitle(Strings.deleteAll, enabled: deleteBinStore.count > 0)
         }
     }
 
@@ -325,6 +325,16 @@ extension MainTabBarController: UITabBarControllerDelegate {
         }
     }
 
+    /// The button dims itself through `alpha` when disabled, which would undo a suppression
+    /// (alpha 0): leaving edit mode after Remove emptied the bin showed "Delete All" over the
+    /// empty state's own button. A suppressed button stays hidden.
+    private func setWideBinTitle(_ title: String, enabled: Bool) {
+        binButton.setWideTitle(title, enabled: enabled)
+        if isBinButtonSuppressed {
+            binButton.alpha = 0
+        }
+    }
+
     private func morphButtonToWide() {
         binButtonLeadingConstraint?.isActive = true
         binButtonTrailingConstraint?.isActive = true
@@ -350,13 +360,13 @@ extension MainTabBarController: UITabBarControllerDelegate {
             binButtonTrailingConstraint?.isActive = true
             binButtonFixedWidthConstraint?.constant = editModeHalfWidth
             binButtonFixedWidthConstraint?.isActive = true
-            binButton.setWideTitle(Strings.delete, enabled: selectedCount > 0)
+            setWideBinTitle(Strings.delete, enabled: selectedCount > 0)
         } else {
             // Deactivate width BEFORE activating leading to avoid conflict
             binButtonFixedWidthConstraint?.isActive = false
             binButtonLeadingConstraint?.isActive = true
             binButtonTrailingConstraint?.isActive = true
-            binButton.setWideTitle(Strings.deleteAll, enabled: true)
+            setWideBinTitle(Strings.deleteAll, enabled: true)
         }
 
         UIView.animate(withDuration: 0.25, delay: 0, options: .curveEaseInOut) {
@@ -499,7 +509,7 @@ extension MainTabBarController: FloatingBinButtonController {
             savedMode = binButton.currentMode
         }
         morphButtonToWide()
-        binButton.setWideTitle(title, enabled: true)
+        setWideBinTitle(title, enabled: true)
     }
 
     func showBinButton() {

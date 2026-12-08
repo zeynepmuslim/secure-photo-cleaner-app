@@ -1001,94 +1001,35 @@ final class StorageAnalysisView: UIView {
 }
 
 // MARK: - Preview
+
 #if DEBUG
 @available(iOS 17.0, *)
-#Preview("Loading") {
-    let view = StorageAnalysisView()
-    view.update(with: .loading)
-    return view
+#Preview("Loading", traits: .fixedLayout(width: 394, height: 360)) {
+    PreviewCatalog.storageAnalysisView.make("Loading")
 }
 
 @available(iOS 17.0, *)
-#Preview("Loaded - Fresh") {
-    let view = StorageAnalysisView()
-    let data = StorageAnalysisData(
-        photosCount: 1500,
-        photosBytes: 15_000_000_000,
-        videosCount: 200,
-        videosBytes: 25_000_000_000,
-        totalDeviceBytes: 128_000_000_000,
-        availableBytes: 40_000_000_000,
-        lastAnalysisDate: Date()
-    )
-    view.update(with: .loaded(data))
-    return view
+#Preview("Loaded", traits: .fixedLayout(width: 394, height: 360)) {
+    PreviewCatalog.storageAnalysisView.make("Loaded")
 }
 
 @available(iOS 17.0, *)
-#Preview("Loaded - Stale") {
-    let view = StorageAnalysisView()
-    let staleDate = Calendar.current.date(byAdding: .day, value: -10, to: Date()) ?? Date()
-    let data = StorageAnalysisData(
-        photosCount: 1500,
-        photosBytes: 15_000_000_000,
-        videosCount: 200,
-        videosBytes: 25_000_000_000,
-        totalDeviceBytes: 128_000_000_000,
-        availableBytes: 40_000_000_000,
-        lastAnalysisDate: staleDate
-    )
-    view.update(with: .loaded(data))
-    return view
+#Preview("Stale", traits: .fixedLayout(width: 394, height: 360)) {
+    PreviewCatalog.storageAnalysisView.make("Stale")
 }
 
 @available(iOS 17.0, *)
-#Preview("Error") {
-    let view = StorageAnalysisView()
-    view.update(with: .error(NSError(domain: "test", code: 0)))
-    return view
+#Preview("iCloud saved", traits: .fixedLayout(width: 394, height: 360)) {
+    PreviewCatalog.storageAnalysisView.make("iCloud saved")
 }
 
 @available(iOS 17.0, *)
-#Preview("Never Analyzed") {
-    let view = StorageAnalysisView()
-    view.update(with: .idle)
-    return view
+#Preview("Idle", traits: .fixedLayout(width: 394, height: 360)) {
+    PreviewCatalog.storageAnalysisView.make("Idle")
 }
 
 @available(iOS 17.0, *)
-#Preview("iCloud Basic") {
-    let view = StorageAnalysisView()
-    let data = StorageAnalysisData(
-        photosCount: 0,
-        photosBytes: 0,
-        videosCount: 0,
-        videosBytes: 0,
-        totalDeviceBytes: 128_000_000_000,
-        availableBytes: 36_000_000_000,
-        lastAnalysisDate: Date(),
-        iCloudPhotosSyncOn: true
-    )
-    view.update(with: .loaded(data))
-    return view
-}
-
-@available(iOS 17.0, *)
-#Preview("iCloud Basic with Saved") {
-    let view = StorageAnalysisView()
-    view.setDebugSavedBytesOverride(8_000_000_000)
-
-    let data = StorageAnalysisData(
-        photosCount: 0,
-        photosBytes: 0,
-        videosCount: 0,
-        videosBytes: 0,
-        totalDeviceBytes: 128_000_000_000,
-        availableBytes: 44_000_000_000,
-        lastAnalysisDate: Date(),
-        iCloudPhotosSyncOn: true
-    )
-    view.update(with: .loaded(data))
-    return view
+#Preview("Error", traits: .fixedLayout(width: 394, height: 360)) {
+    PreviewCatalog.storageAnalysisView.make("Error")
 }
 #endif

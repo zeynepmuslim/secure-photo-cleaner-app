@@ -272,6 +272,9 @@ final class HistoryDetailBottomSheet: UIViewController {
         keepButton.addTarget(self, action: #selector(handleKeepTap), for: .touchUpInside)
         deleteButton.addTarget(self, action: #selector(handleDeleteTap), for: .touchUpInside)
         storeButton.addTarget(self, action: #selector(handleStoreTap), for: .touchUpInside)
+        keepButton.accessibilityIdentifier = "historyDetail.keep"
+        deleteButton.accessibilityIdentifier = "historyDetail.delete"
+        storeButton.accessibilityIdentifier = "historyDetail.store"
 
         mediaCard.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleMediaTap)))
         mediaCard.isAccessibilityElement = true

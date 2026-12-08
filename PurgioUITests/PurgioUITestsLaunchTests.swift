@@ -20,6 +20,7 @@ final class PurgioUITestsLaunchTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        // The tabs by identifier: on the Duo's cover display they're in the system side bar, not a tab bar.
+        XCTAssertTrue(app.buttons["tab.home"].waitForExistence(timeout: 10))
     }
 }

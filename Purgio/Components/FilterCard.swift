@@ -495,52 +495,37 @@ final class FilterCard: UIControl {
 
 #if DEBUG
 @available(iOS 17.0, *)
-#Preview {
-    let tile = FilterCard()
-    tile.configure(
-        icon: "photo.on.rectangle.angled",
-        title: NSLocalizedString("filterCards.similarTitle", comment: ""),
-        tintColor: FilterCard.CardColor.similar,
-        style: .tile
-    )
-    tile.setProgress(deleted: 8, kept: 10, stored: 3, total: 50, reviewed: 21, isFinished: false)
+#Preview("Tile in progress", traits: .fixedLayout(width: 208, height: 202)) {
+    PreviewCatalog.filterCard.make("Tile in progress")
+}
 
-    let done = FilterCard()
-    done.configure(
-        icon: "camera.viewfinder",
-        title: NSLocalizedString("filterCards.screenshotsTitle", comment: ""),
-        tintColor: FilterCard.CardColor.screenshots,
-        style: .tile
-    )
-    done.setProgress(deleted: 0, kept: 0, stored: 0, total: 0, reviewed: 0, isFinished: true)
+@available(iOS 17.0, *)
+#Preview("Tile finished", traits: .fixedLayout(width: 208, height: 202)) {
+    PreviewCatalog.filterCard.make("Tile finished")
+}
 
-    let row = FilterCard()
-    row.configure(
-        icon: "photo.on.rectangle",
-        title: NSLocalizedString("filterCards.allPhotosTitle", comment: ""),
-        tintColor: FilterCard.CardColor.allPhotos,
-        style: .row
-    )
-    row.setProgress(deleted: 0, kept: 0, stored: 0, total: 92, reviewed: 0, isFinished: false)
+@available(iOS 17.0, *)
+#Preview("Tile not started", traits: .fixedLayout(width: 208, height: 202)) {
+    PreviewCatalog.filterCard.make("Tile not started")
+}
 
-    let tiles = UIStackView(arrangedSubviews: [tile, done])
-    tiles.spacing = 10
-    tiles.distribution = .fillEqually
-    let stack = UIStackView(arrangedSubviews: [tiles, row])
-    stack.axis = .vertical
-    stack.spacing = 10
-    stack.translatesAutoresizingMaskIntoConstraints = false
+@available(iOS 17.0, *)
+#Preview("Tile tight", traits: .fixedLayout(width: 208, height: 142)) {
+    PreviewCatalog.filterCard.make("Tile tight")
+}
 
-    let container = UIView()
-    container.backgroundColor = .mainBackground
-    container.addSubview(stack)
-    NSLayoutConstraint.activate([
-        stack.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 20),
-        stack.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -20),
-        stack.centerYAnchor.constraint(equalTo: container.centerYAnchor),
-        tiles.heightAnchor.constraint(equalToConstant: 170),
-        row.heightAnchor.constraint(equalToConstant: 100)
-    ])
-    return container
+@available(iOS 17.0, *)
+#Preview("Row", traits: .fixedLayout(width: 394, height: 132)) {
+    PreviewCatalog.filterCard.make("Row")
+}
+
+@available(iOS 17.0, *)
+#Preview("Link", traits: .fixedLayout(width: 208, height: 128)) {
+    PreviewCatalog.filterCard.make("Link")
+}
+
+@available(iOS 17.0, *)
+#Preview("Link tall", traits: .fixedLayout(width: 208, height: 182)) {
+    PreviewCatalog.filterCard.make("Link tall")
 }
 #endif

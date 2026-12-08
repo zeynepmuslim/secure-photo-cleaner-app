@@ -168,6 +168,7 @@ final class MonthListCell: UITableViewCell {
             reviewed: item.reviewedCount,
             notStartedSubtitle: notStartedSubtitle)
         accessibilityLabel = rowView.accessibilitySummary
+        accessibilityIdentifier = "monthCell.\(item.key)"
     }
 }
 

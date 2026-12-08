@@ -151,6 +151,7 @@ final class OnboardingViewController: UIViewController {
     private let gotItButton: DynamicGlassButton = {
         let button = DynamicGlassButton()
         button.translatesAutoresizingMaskIntoConstraints = false
+        button.accessibilityIdentifier = "onboarding.gotIt"
         return button
     }()
 
@@ -597,72 +598,28 @@ extension OnboardingViewController: UIAdaptivePresentationControllerDelegate {
 // MARK: - Preview
 
 #if DEBUG
-    import SwiftUI
+@available(iOS 17.0, *)
+#Preview("iPhone SE", traits: .fixedLayout(width: 375, height: 667)) {
+    PreviewCatalog.onboarding.make("Compact width")
+}
 
-    /// Hosts the guide at a fixed size, optionally in regular width (the Duo's inner display).
-    @available(iOS 17.0, *)
-    private final class OnboardingPreviewHost: UIViewController {
-        private let isRegularWidth: Bool
-        private let style: UIUserInterfaceStyle
+@available(iOS 17.0, *)
+#Preview("iPhone 17", traits: .fixedLayout(width: 402, height: 874)) {
+    PreviewCatalog.onboarding.make("Compact width")
+}
 
-        init(isRegularWidth: Bool = false, style: UIUserInterfaceStyle = .light) {
-            self.isRegularWidth = isRegularWidth
-            self.style = style
-            super.init(nibName: nil, bundle: nil)
-        }
+@available(iOS 17.0, *)
+#Preview("iPhone 17 Pro Max", traits: .fixedLayout(width: 440, height: 956)) {
+    PreviewCatalog.onboarding.make("Compact width")
+}
 
-        required init?(coder: NSCoder) {
-            fatalError("init(coder:) has not been implemented")
-        }
+@available(iOS 17.0, *)
+#Preview("Duo cover display", traits: .fixedLayout(width: 466, height: 678)) {
+    PreviewCatalog.onboarding.make("Compact width")
+}
 
-        override func viewDidLoad() {
-            super.viewDidLoad()
-            let guide = OnboardingViewController()
-            guide.overrideUserInterfaceStyle = style
-            if isRegularWidth {
-                guide.traitOverrides.horizontalSizeClass = .regular
-            }
-            addChild(guide)
-            guide.view.translatesAutoresizingMaskIntoConstraints = false
-            guide.view.backgroundColor = .mainBackground
-            view.addSubview(guide.view)
-            NSLayoutConstraint.activate([
-                guide.view.topAnchor.constraint(equalTo: view.topAnchor),
-                guide.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-                guide.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-                guide.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            ])
-            guide.didMove(toParent: self)
-        }
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("iPhone SE", traits: .fixedLayout(width: 375, height: 667)) {
-        OnboardingPreviewHost()
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("iPhone 17", traits: .fixedLayout(width: 402, height: 874)) {
-        OnboardingPreviewHost()
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("iPhone 17 Pro Max", traits: .fixedLayout(width: 440, height: 956)) {
-        OnboardingPreviewHost()
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("iPhone 17 Dark", traits: .fixedLayout(width: 402, height: 874)) {
-        OnboardingPreviewHost(style: .dark)
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("Duo cover display", traits: .fixedLayout(width: 466, height: 678)) {
-        OnboardingPreviewHost()
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("Duo sideways sheet", traits: .fixedLayout(width: 630, height: 600)) {
-        OnboardingPreviewHost(isRegularWidth: true)
-    }
+@available(iOS 17.0, *)
+#Preview("Duo sideways sheet", traits: .fixedLayout(width: 630, height: 600)) {
+    PreviewCatalog.onboarding.make("Regular width")
+}
 #endif

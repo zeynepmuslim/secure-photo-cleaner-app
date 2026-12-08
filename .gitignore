@@ -6,7 +6,8 @@
 ._*
 
 # Custom folder icons
-Icon
+Icon
+
 
 # Volume root files
 .DocumentRevisions-V100
@@ -63,3 +64,7 @@ playground.xcworkspace
 
 # Swift Package Manager
 # Package.resolved
+### Purgio
+# Snapshot references stay on the machine that records them (Scripts/snapshots.sh): they depend on the simulator
+# and iOS version, and every re-record would add megabytes of history.
+TestSnapshots/

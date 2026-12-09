@@ -118,6 +118,7 @@ extension MonthReviewViewController {
     }
 
     func completeSwipe(direction: SwipeDirection) {
+        AppLog.breadcrumb(.review, "swipe \(direction) at \(currentIndex + 1)/\(reviewAssets.count)")
         cleanupVideo()
         haptics.impact()
         isAnimatingSwipe = true

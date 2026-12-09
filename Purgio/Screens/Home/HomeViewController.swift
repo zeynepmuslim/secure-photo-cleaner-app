@@ -203,7 +203,10 @@ final class HomeViewController: UIViewController {
             let permission = AskPermissionBoardingViewController()
             permission.isModalInPresentation = true
             present(permission, animated: true)
+            return
         }
+
+        presentCrashReportPromptIfNeeded()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -220,6 +223,12 @@ final class HomeViewController: UIViewController {
 
     // MARK: - Notifications
     private func setupNotifications() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(crashReportAvailable),
+            name: .crashReportAvailable,
+            object: nil
+        )
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(storageAnalysisDidStart),
@@ -244,6 +253,12 @@ final class HomeViewController: UIViewController {
             name: .storageAnalysisDidFail,
             object: nil
         )
+    }
+
+    /// MetricKit delivers a crash after launch; offer it now if Home is up and the startup flow is done
+    @objc private func crashReportAvailable() {
+        guard hasRunStartupFlow else { return }
+        presentCrashReportPromptIfNeeded()
     }
 
     @objc private func storageAnalysisDidStart() {

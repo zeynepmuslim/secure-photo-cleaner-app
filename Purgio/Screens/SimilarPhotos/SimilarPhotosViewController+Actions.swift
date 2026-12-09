@@ -54,6 +54,7 @@ extension SimilarPhotosViewController {
 
     func confirmSet(at index: Int) {
         guard index < similarGroups.count, !processedGroupIndexes.contains(index) else { return }
+        AppLog.breadcrumb(.similar, "confirm set \(index + 1)/\(similarGroups.count)")
 
         processGroup(at: index)
         HapticFeedbackManager.shared.success()
@@ -181,6 +182,7 @@ extension SimilarPhotosViewController {
     /// Takes confirmed sets back: their photos leave the bin, kept and stored stores (and the
     /// album), and the stats, the progress and the persisted undo records are reverted.
     func revert(setsAt indices: [Int]) {
+        AppLog.breadcrumb(.similar, "undo \(indices.count) sets")
         var deletedIds: [String] = []
         var keptIds: [String] = []
         var storedAssets: [PHAsset] = []

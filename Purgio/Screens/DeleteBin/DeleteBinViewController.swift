@@ -265,7 +265,10 @@ final class DeleteBinViewController: UIViewController {
         collectionView.collectionViewLayout.invalidateLayout()
         if !isFirstLayout {
             // Reload visible thumbnails at the new size; keeps edit-mode selection
-            collectionView.reconfigureItems(at: collectionView.indexPathsForVisibleItems)
+            // Only paths the grid still holds: a size change can land while removed items are animating out
+            let itemCount = min(collectionView.numberOfItems(inSection: 0), photoAssets.count)
+            let visible = collectionView.indexPathsForVisibleItems.filter { $0.item < itemCount }
+            collectionView.reconfigureItems(at: visible)
         }
     }
 
@@ -471,11 +474,9 @@ final class DeleteBinViewController: UIViewController {
         updateEditModeButtonsState()
         notifyEditStateChange()
         updateBinSpacerWidth(animated: true)
-
-        let visibleIndexPaths = collectionView.indexPathsForVisibleItems
-        if !visibleIndexPaths.isEmpty {
-            collectionView.reloadItems(at: visibleIndexPaths)
-        }
+        // No reload of the visible cells: they only show selection, which the deselect above updates.
+        // Removing items calls this right after `deleteItems`, and reloading the pre-delete visible
+        // index paths there crashed UICollectionView (invalid batch updates).
     }
 
     private func updateEditModeButtonsState() {
@@ -541,7 +542,8 @@ final class DeleteBinViewController: UIViewController {
     @objc private func handleRemoveSelected() {
         guard let selectedItems = collectionView.indexPathsForSelectedItems, !selectedItems.isEmpty else { return }
 
-        let selectedAssets = selectedItems.map { photoAssets[$0.item] }
+        let selectedAssets = selectedItems.compactMap { asset(at: $0) }
+        guard !selectedAssets.isEmpty else { return }
         let alert = UIAlertController(
             title: Strings.removeConfirmTitle(assets: selectedAssets),
             message: Strings.removeConfirmMessage(assets: selectedAssets),
@@ -551,7 +553,7 @@ final class DeleteBinViewController: UIViewController {
         alert.addAction(UIAlertAction(title: Strings.cancel, style: .cancel))
         alert.addAction(
             UIAlertAction(title: Strings.remove, style: .default) { [weak self] _ in
-                self?.performRemoveSelected(selectedItems)
+                self?.performRemoveSelected(selectedAssets)
             })
 
         present(alert, animated: true)
@@ -577,26 +579,49 @@ final class DeleteBinViewController: UIViewController {
         present(alert, animated: true)
     }
 
-    private func performRemoveSelected(_ indexPaths: [IndexPath]) {
-        let sortedIndexPaths = indexPaths.sorted { $0.item > $1.item }
+    /// Takes assets, not the index paths selected before the alert: the grid can reload while the alert is up.
+    private func performRemoveSelected(_ assets: [PHAsset]) {
+        AppLog.breadcrumb(.deleteBin, "remove selected: \(assets.count) of \(photoAssets.count)")
+        deleteBinStore.removeAssetIds(assets.map(\.localIdentifier))
 
-        let idsToRemove = sortedIndexPaths.map { photoAssets[$0.item].localIdentifier }
-        deleteBinStore.removeAssetIds(idsToRemove)
-
-        for indexPath in sortedIndexPaths {
-            photoAssets.remove(at: indexPath.item)
-        }
-
-        if photoAssets.isEmpty {
+        if removeFromGrid(assets) {
             updateUI()
-        } else {
-            collectionView.deleteItems(at: indexPaths)
-            updateHeader()
         }
 
         if isEditMode {
             setEditing(false, animated: true)
         }
+    }
+
+    /// Removes these assets from `photoAssets` and the grid, and returns whether the list is now empty (the caller
+    /// then shows its empty state). Positions come from `photoAssets` as it is now, never from an index path saved
+    /// earlier: the bin reloads itself whenever its count changes, so a path saved before an alert or the system's
+    /// delete dialog can point at another item or past the end, and UIKit throws on it.
+    private func removeFromGrid(_ assets: [PHAsset]) -> Bool {
+        let ids = Set(assets.map(\.localIdentifier))
+        let indexes = photoAssets.indices.filter { ids.contains(photoAssets[$0].localIdentifier) }
+        guard !indexes.isEmpty else { return photoAssets.isEmpty }
+
+        // What the grid shows before the change; it can lag behind `photoAssets` while a reload is pending
+        let gridCountBefore = collectionView.numberOfItems(inSection: 0)
+        let countBefore = photoAssets.count
+        for index in indexes.reversed() {
+            photoAssets.remove(at: index)
+        }
+        guard !photoAssets.isEmpty else { return true }
+
+        if gridCountBefore == countBefore {
+            collectionView.deleteItems(at: indexes.map { IndexPath(item: $0, section: 0) })
+        } else {
+            AppLog.breadcrumb(.deleteBin, "grid out of step (\(gridCountBefore) vs \(countBefore)), reloading")
+            collectionView.reloadData()
+        }
+        updateHeader()
+        return false
+    }
+
+    private func asset(at indexPath: IndexPath) -> PHAsset? {
+        photoAssets.indices.contains(indexPath.item) ? photoAssets[indexPath.item] : nil
     }
 
     // MARK: - UI Updates
@@ -1139,9 +1164,8 @@ final class DeleteBinViewController: UIViewController {
     @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
         guard gesture.state == .began else { return }
         let point = gesture.location(in: collectionView)
-        guard let indexPath = collectionView.indexPathForItem(at: point) else { return }
+        guard let indexPath = collectionView.indexPathForItem(at: point), let asset = asset(at: indexPath) else { return }
 
-        let asset = photoAssets[indexPath.item]
         showPreview(for: asset)
     }
 
@@ -1161,16 +1185,13 @@ final class DeleteBinViewController: UIViewController {
 
         // Keep or Store: the item leaves the bin as a review decision.
         previewVC.onDecide = { [weak self] type in
-            guard let self, let currentIndex = self.photoAssets.firstIndex(of: asset) else { return }
+            guard let self, self.photoAssets.contains(asset) else { return }
+            AppLog.breadcrumb(.deleteBin, "preview decision: \(type)")
             BinDecision.apply(type, to: asset)
             // The grid is updated here; the store's count change needs no reload.
             self.needsReload = false
-            self.photoAssets.remove(at: currentIndex)
-            if self.photoAssets.isEmpty {
+            if self.removeFromGrid([asset]) {
                 self.updateUI()
-            } else {
-                self.collectionView.deleteItems(at: [IndexPath(item: currentIndex, section: 0)])
-                self.updateHeader()
             }
         }
 
@@ -1219,6 +1240,7 @@ final class DeleteBinViewController: UIViewController {
     private func performBatchDeletion(assets: [PHAsset]? = nil, indexPaths: [IndexPath]? = nil) {
         let assetsToDelete = assets ?? photoAssets
         guard !assetsToDelete.isEmpty else { return }
+        AppLog.breadcrumb(.deleteBin, "delete: \(assetsToDelete.count) of \(photoAssets.count), all=\(indexPaths == nil)")
 
         let loadingAlert = UIAlertController(title: Strings.preparingProgress, message: nil, preferredStyle: .alert)
         present(loadingAlert, animated: true)
@@ -1261,26 +1283,23 @@ final class DeleteBinViewController: UIViewController {
         success: Bool, error: Error?, assets: [PHAsset], indexPaths: [IndexPath]?, freedBytes: Int64 = 0,
         assetSizes: [String: Int64] = [:]
     ) {
+        let errorCode = (error as NSError?).map { "\($0.domain) \($0.code)" } ?? "none"
+        AppLog.breadcrumb(.deleteBin, "deletion result: success=\(success), \(assets.count) items, error=\(errorCode)")
         if success {
             storageManager.invalidateAndRefresh()
 
             PhotoLibraryService.shared.invalidateMonthBucketsCache()
             ReminderDataCenter.shared.markCleanedNow(count: assets.count)
 
-            if let indexPaths = indexPaths {
+            if indexPaths != nil {
                 for asset in assets {
                     deleteBinStore.removeAssetId(asset.localIdentifier)
-                    if let index = photoAssets.firstIndex(of: asset) {
-                        photoAssets.remove(at: index)
-                    }
                 }
 
-                if photoAssets.isEmpty {
+                // Not the index paths saved when the user tapped Delete: the system dialog sat in between
+                if removeFromGrid(assets) {
                     pendingEmptyKind = .freshEmpty(assets: assets, bytes: freedBytes)
                     updateUI()
-                } else {
-                    collectionView.deleteItems(at: indexPaths)
-                    updateHeader()
                 }
 
                 if isEditMode {
@@ -1369,7 +1388,7 @@ extension DeleteBinViewController: UICollectionViewDelegate {
 
         collectionView.deselectItem(at: indexPath, animated: true)
 
-        let asset = photoAssets[indexPath.item]
+        guard let asset = asset(at: indexPath) else { return }
         showPreview(for: asset)
     }
 

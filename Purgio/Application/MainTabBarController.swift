@@ -268,6 +268,7 @@ extension MainTabBarController: UITabBarControllerDelegate {
     }
 
     func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
+        AppLog.breadcrumb(.navigation, "tab \(selectedIndex)")
         // Visibility depends on the tab now selected
         updateVisibility(immediate: true)
     }
@@ -299,6 +300,9 @@ extension MainTabBarController: UITabBarControllerDelegate {
         _ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool
     ) {
         isTransitioning = false
+        if viewController !== lastShownViewController {
+            AppLog.breadcrumb(.navigation, "show \(type(of: viewController)) (depth \(navigationController.viewControllers.count))")
+        }
         lastShownViewController = viewController
 
         if !(viewController is DeleteBinViewController) {
@@ -629,6 +633,13 @@ extension MainTabBarController: FloatingBinButtonController {
                     service.getPendingCount { count in
                         self?.showConfirmation("Bekleyen bildirim: \(count)")
                     }
+                })
+
+            sheet.addAction(
+                UIAlertAction(title: "Crash testi (exception)", style: .destructive) { _ in
+                    // Checks the crash recorder: relaunch and Home offers the report
+                    AppLog.breadcrumb(.app, "dev menu: test crash")
+                    NSException(name: .internalInconsistencyException, reason: "Dev menu test crash", userInfo: nil).raise()
                 })
 
             sheet.addAction(

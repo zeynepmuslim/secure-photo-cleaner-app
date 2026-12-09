@@ -29,6 +29,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
         guard !Self.isRunningUnitTests else { return true }
 
+        // First, so the breadcrumbs and the exception handler cover everything after it
+        CrashReporter.shared.start()
+
         SettingsStore.shared.endTemporaryInternetOverride()
 
         registerBackgroundTasks()

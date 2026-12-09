@@ -726,7 +726,10 @@ final class UndoHistoryViewController: UIViewController {
     }
 
     private func handleAction(_ actionType: UndoAction.ActionType, forIndexPath indexPath: IndexPath) {
+        // The list reloads on every history change; a row selected before that can be past its end
+        guard actions.indices.contains(indexPath.row) else { return }
         let action = actions[indexPath.row]
+        AppLog.breadcrumb(.undo, "history: change type to \(actionType)")
 
         _ = historyManager.updateAction(at: indexPath.row, newActionType: actionType)
         delegate?.didPerformAction(actionType, on: action)
@@ -785,6 +788,7 @@ extension UndoHistoryViewController: UITableViewDelegate {
 
         tableView.deselectRow(at: indexPath, animated: true)
 
+        guard actions.indices.contains(indexPath.row) else { return }
         let action = actions[indexPath.row]
 
         //  better quality for sheet

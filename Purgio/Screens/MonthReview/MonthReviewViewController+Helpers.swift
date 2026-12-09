@@ -156,6 +156,7 @@ extension MonthReviewViewController {
 
     @objc func handleUndo() {
         guard let action = historyManager.undoLastAction() else { return }
+        AppLog.breadcrumb(.undo, "undo \(action.actionType)")
         haptics.success()
 
         let identifier = action.assetLocalIdentifier

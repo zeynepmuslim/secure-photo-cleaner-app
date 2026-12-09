@@ -1,6 +1,19 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ / %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ / %2$@"
+          }
+        }
+      }
+    },
+    "%@%%" : {
+
+    },
     "accessCard.allowFullAccess" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -664,6 +677,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "B"
+          }
+        }
+      }
+    },
+    "crashReport.dontSend" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't Send"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönderme"
+          }
+        }
+      }
+    },
+    "crashReport.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A crash report was saved on this device. Send it to the developer by Mail? It holds technical details and the app's last steps, never your photos or anything about them."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu cihazda bir çökme raporu kaydedildi. Geliştiriciye Mail ile gönderilsin mi? Raporda teknik bilgiler ve uygulamanın son adımları var. Fotoğraflarınız ya da onlarla ilgili hiçbir bilgi yok."
+          }
+        }
+      }
+    },
+    "crashReport.send" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send Report"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raporu Gönder"
+          }
+        }
+      }
+    },
+    "crashReport.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purgio Closed Unexpectedly"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purgio Beklenmedik Şekilde Kapandı"
           }
         }
       }
@@ -1766,6 +1847,9 @@
           }
         }
       }
+    },
+    "filterCards.delete" : {
+
     },
     "filterCards.eyesClosedSubtitle" : {
       "extractionState" : "manual",

@@ -71,6 +71,8 @@ Dependencies are `final class` singletons with `static let shared` and `private 
 | `HapticFeedbackManager` | All haptics |
 | `TipJarManager` (`@MainActor`, `ObservableObject`) | StoreKit 2 products and purchases |
 | `iCloudSyncLogger` | Categorized iCloud logging (off: `shouldLog = false`) |
+| `DiagnosticsLog` | The breadcrumb trail behind `AppLog`: the last 200 lines in memory, one file per launch (see **Crash reports and logging**) |
+| `CrashReporter` | Uncaught-exception handler + MetricKit crash diagnostics, saved for the next launch's offer (see **Crash reports and logging**) |
 
 ### Cross-screen updates: NotificationCenter
 Declare each name as a `Notification.Name` extension next to its owner, with the raw value equal to the identifier. Observe with `addObserver(self, selector:name:object: nil)`.
@@ -85,6 +87,7 @@ Declare each name as a `Notification.Name` extension next to its owner, with the
 | `.filterByYear` | `MonthsListViewController` | Home's oldest-year card → MonthsList | `year` |
 | `.notificationDeepLinkToDeleteBin` | `ReminderNotificationService` | notification tap → SceneDelegate | — |
 | `.reminderDataCenterDidChange` | `ReminderDataCenter` | debounced 0.3 s → ReminderNotificationService | — |
+| `.crashReportAvailable` | `CrashReporter` | a MetricKit crash saved after launch → Home | — |
 | `.storageAnalysisDidStart/DidFetchBasicInfo/DidUpdateProgress/DidComplete/DidFail/DidPause` | `StorageAnalysisNotifications.swift` | StorageAnalysisManager → Home, Settings, StorageAnalysisBottomSheet, storage views | see **Storage analysis** |
 
 ## Forbidden APIs
@@ -356,6 +359,8 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
 | `StatsStore` | `Purgio/stats.json` | debounced 0.3 s | `NSLock` |
 | `SimilarUndoStore` | `Purgio/similarUndo.json` | detached task, debounced 0.3 s | main only; prunes entries older than 30 days at init |
 | `ReminderDataCenter` | `Purgio/reminderData.json` | debounced 0.3 s | setters main only |
+| `DiagnosticsLog` | `Purgio/Diagnostics/session-current.log`, `session-<ms>.log` | async append on its queue | not JSON; rotated at launch, the 3 newest previous launches kept; a launch's file is cut to its newest half past 800 lines |
+| `CrashReporter` | `Purgio/Diagnostics/Pending/` (`exception-<ms>.txt`, `metrickit-<ms>.txt/.json`) | sync in the exception handler, else on its queue | removed when the report is sent or declined |
 | `EyeBlinkDetector` cache | `Purgio/eyeBlinkCache.json` | debounced 2 s | at most 5000 entries, oldest evicted first; saved as an ordered `[{id, isClosed}]` array so the order survives a relaunch (an old `[id: Bool]` file still loads) |
 | `StorageAnalysisManager` | `Purgio/storageAnalysisCache.json`, `Purgio/storageAnalysisProgress.json` | atomic, on its queue | |
 | `UndoHistoryManager` | **`undoHistory.json` at the Documents root** | debounced 1 s | at most 50 sessions, checked at load; empty sessions go first, then the oldest by latest action |
@@ -912,6 +917,17 @@ There is **one global `FloatingBinButton`**, owned by `MainTabBarController` and
   - **Totals:** total saved, deleted, reviewed (50+).
   - No signal means the `notification.fallback1…8` messages.
 
+## Crash reports and logging (`Managers/Diagnostics`)
+
+Everything stays on the device until the user sends it; Mail sends it, so the app's internet setting doesn't apply.
+- **`AppLog`** writes each line to the unified log (`Logger`, subsystem = bundle id, category = `AppLog.Category`) and to `DiagnosticsLog`. Breadcrumbs today: navigation (`MainTabBarController`'s didShow and tab switches), app lifecycle and memory warnings, the deck (load, swipes, completion), undo (button and history), video loads (late replies dropped, failures), Delete Bin (remove, delete, results with error codes), Similar (scan, confirm, undo).
+- **`DiagnosticsLog`** writes nothing to disk before `startSession(header:)` (called by `CrashReporter.start()`); test seam `init(directory:now:)`, `flush()` in DEBUG.
+- **`CrashReporter.start()`** runs first in `didFinishLaunching` (after the unit-test guard): it starts the launch's file ("Launch Purgio 1.1 (1) · iOS · model · language"), installs `NSSetUncaughtExceptionHandler` (chaining any previous handler) and subscribes to `MXMetricManager`.
+  - **Exception crashes** (UIKit / AVFoundation `NSException`s) are written synchronously: name, reason, `callStackSymbols`, the binary's UUID and load address (for `atos -l`), and the breadcrumbs at that moment.
+  - **Other crashes** (Swift traps, bad access, watchdog) come from MetricKit on a later launch: a summary (exception type, signal, termination reason, and on iOS 17+ the ObjC exception reason) and the raw payload JSON, whose stacks symbolicate with the build's dSYM. The previous launches' files carry the steps before it. MetricKit doesn't deliver in the simulator.
+- **The offer:** `HomeViewController+CrashReport.swift`. After the startup flow (onboarding and the permission sheet first), or on `.crashReportAvailable` while Home is on top with nothing presented, one alert: Send Report → `MFMailComposeViewController` to the developer with the files attached (without a Mail account, the share sheet with the files); Don't Send discards. Sent or saved as a draft discards; a cancelled Mail keeps it for the next launch. No Settings row.
+- **Testing it:** the DEBUG dev menu's "Crash testi (exception)" raises an `NSException`; relaunch and Home offers the report. In a headless simulator, raise one through lldb on the main queue instead.
+
 ## Localization
 
 English is the source; Turkish is translated in full. **Translate a language completely or not at all.**
@@ -1014,7 +1030,7 @@ These are real behaviors today. Don't build on them, and fix them only when aske
 - **Classes:** `final class` by default; non-final only when subclassed or overridden from an extension. `private` by default; `private(set) var` for read-only state.
 - **Sections:** `// MARK: - Section` (Lifecycle, Setup, Actions, Data Loading, Notifications, Strings, Preview). Each protocol conformance goes in its own `extension X: Proto` under `// MARK: - Proto`.
 - **Errors:** no `try!`. `fatalError` only in `init(coder:)`. `as!` only for cell dequeues and `layerClass` casts. Prefer `guard let` over force-unwraps and IUOs.
-- **Logging:** `print("[TypeName] message")`. Keep noisy logs in `#if DEBUG`.
+- **Logging:** `AppLog.breadcrumb(.category, "message")` for what the user did or the app decided (it reaches crash reports), `AppLog.error(...)` for failures that don't crash; never asset identifiers, file names, month keys or anything about the photos (counts, screens, choices and error codes only). `print("[TypeName] message")` stays for local debug output; keep noisy logs in `#if DEBUG`.
 - **File headers:** the Xcode template (`//  Name.swift`, `//  Purgio`, `//  Created by …`).
 - **Shared extensions:** helpers go in `Others/Extension++.swift` (`Int.compactFormatted` ("1.5K", "12K"; the suffix is `common.thousandsSuffix` and the decimal follows the app's language, so Turkish reads "1,5B"), `Int.roundedPercent(of:)` (the percent every progress text shows: rounded, 1…99 while in progress), `Int64.formattedBytes()`, `UIView.spacer`, `UIImage.resized(to:)`, `UIImage.availableSymbolName(_:)` (the first SF Symbol name this iOS has, for symbols newer than iOS 15)). Type extensions go in `Type+Topic.swift`.
 - **Commits:** English, lowercase conventional prefixes (`fix:`, `refactor:`, `feat:`), a short subject, and an optional body explaining why.

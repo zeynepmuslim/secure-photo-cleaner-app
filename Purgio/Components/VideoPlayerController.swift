@@ -187,6 +187,13 @@ final class VideoPlayerController {
     private let configuration: Configuration
     private var player: AVPlayer?
     private var timeObserver: Any?
+    /// The player `timeObserver` was added to: AVPlayer throws when asked to remove another player's observer
+    private var timeObserverPlayer: AVPlayer?
+    /// The pending `requestPlayerItem`, cancelled by `cleanup()` so a late reply can't build a second player
+    private var videoRequestID: PHImageRequestID?
+    private weak var videoRequestManager: PHImageManager?
+    /// Bumped by `cleanup()`; a load's reply is dropped when it no longer matches
+    private var loadGeneration = 0
     private var statusObservation: NSKeyValueObservation?
     private var endOfPlaybackObserver: NSObjectProtocol?
     private var _isPlaying = false
@@ -480,10 +487,20 @@ final class VideoPlayerController {
         options.isNetworkAccessAllowed = allowNetworkAccess
         options.deliveryMode = .highQualityFormat
 
-        imageManager.requestPlayerItem(forVideo: asset, options: options) { [weak self] playerItem, info in
+        let generation = loadGeneration
+        AppLog.breadcrumb(.video, "load (network \(allowNetworkAccess), load \(generation))")
+        videoRequestManager = imageManager
+        videoRequestID = imageManager.requestPlayerItem(forVideo: asset, options: options) { [weak self] playerItem, info in
             guard let self = self else { return }
 
             DispatchQueue.main.async {
+                // A newer load or a cleanup happened since: this reply belongs to another video
+                guard generation == self.loadGeneration else {
+                    AppLog.breadcrumb(.video, "late reply for load \(generation) dropped")
+                    return
+                }
+                self.videoRequestID = nil
+                self.videoRequestManager = nil
                 if let playerItem = playerItem {
                     self.setupPlayer(with: playerItem)
                 } else {
@@ -492,6 +509,8 @@ final class VideoPlayerController {
                     if isInCloud {
                         self.iCloudLoadFailed = true
                     }
+                    let code = (error as NSError?).map { "\($0.domain) \($0.code)" } ?? "none"
+                    AppLog.error(.video, "load failed (iCloud \(isInCloud), error \(code))")
                     self.onStateChanged?(.failed(error))
                 }
             }
@@ -530,10 +549,14 @@ final class VideoPlayerController {
     func cleanup() {
         cancelAutoHide()
 
-        if let observer = timeObserver {
-            player?.removeTimeObserver(observer)
-            timeObserver = nil
+        loadGeneration += 1
+        if let requestID = videoRequestID {
+            videoRequestManager?.cancelImageRequest(requestID)
         }
+        videoRequestID = nil
+        videoRequestManager = nil
+
+        removeTimeObserver()
 
         statusObservation?.invalidate()
         statusObservation = nil
@@ -592,12 +615,16 @@ final class VideoPlayerController {
         statusObservation = playerItem.observe(\.status, options: [.new]) { [weak self] item, _ in
             guard let self = self else { return }
             DispatchQueue.main.async {
+                // The player may have moved on to another item since this was queued
+                guard item === self.player?.currentItem else { return }
                 switch item.status {
                 case .readyToPlay:
                     self.setupTimeObserver()
                     self.statusObservation = nil
                     self.onStateChanged?(.ready)
                 case .failed:
+                    let code = (item.error as NSError?).map { "\($0.domain) \($0.code)" } ?? "none"
+                    AppLog.error(.video, "player item failed (\(code))")
                     self.onStateChanged?(.failed(item.error))
                 default:
                     break
@@ -621,6 +648,15 @@ final class VideoPlayerController {
         updatePlayPauseIcon()
     }
 
+    /// Removes the periodic observer from the player it was added to, never from `player`
+    private func removeTimeObserver() {
+        if let observer = timeObserver {
+            timeObserverPlayer?.removeTimeObserver(observer)
+        }
+        timeObserver = nil
+        timeObserverPlayer = nil
+    }
+
     private func setupTimeObserver() {
         guard let player = player, let duration = player.currentItem?.duration else { return }
 
@@ -630,7 +666,9 @@ final class VideoPlayerController {
         progressSlider.maximumValue = Float(durationSeconds)
         durationLabel.text = DateFormatterManager.shared.formatVideoDuration(durationSeconds)
 
+        removeTimeObserver()
         let interval = CMTime(seconds: 0.1, preferredTimescale: 600)
+        timeObserverPlayer = player
         timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
             guard let self = self else { return }
             let currentSeconds = CMTimeGetSeconds(time)

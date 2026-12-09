@@ -132,6 +132,7 @@ extension MonthReviewViewController: UndoHistoryDelegate {
     }
 
     func didUndoAll(_ actions: [UndoAction]) {
+        AppLog.breadcrumb(.undo, "history: undo all \(actions.count)")
         revertUndoActions(actions)
         updateGlobalBinButtonIncrement()
         saveProgress()
@@ -140,6 +141,7 @@ extension MonthReviewViewController: UndoHistoryDelegate {
     }
 
     func didUndoActions(_ actions: [UndoAction]) {
+        AppLog.breadcrumb(.undo, "history: undo \(actions.count)")
         revertUndoActions(actions)
         updateGlobalBinButtonIncrement()
         saveProgress()

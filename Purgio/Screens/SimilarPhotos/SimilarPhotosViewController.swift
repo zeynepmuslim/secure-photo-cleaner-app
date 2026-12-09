@@ -505,6 +505,7 @@ class SimilarPhotosViewController: UIViewController {
     }
 
     func startScan() {
+        AppLog.breadcrumb(.similar, "scan start")
         hideEmptyState()
         showSkeletonLoading()
 

@@ -101,6 +101,7 @@ extension MonthReviewViewController {
 
     func showCompletionSummary() {
         guard !isShowingEndState else { return }
+        AppLog.breadcrumb(.review, "completion summary")
         saveProgress()
 
         let progressKey = makeProgressKey()

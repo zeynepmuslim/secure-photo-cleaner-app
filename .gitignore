@@ -68,3 +68,6 @@ playground.xcworkspace
 # Snapshot references stay on the machine that records them (Scripts/snapshots.sh): they depend on the simulator
 # and iOS version, and every re-record would add megabytes of history.
 TestSnapshots/
+
+# The testing plan is a working document for the manager session, kept local.
+Docs/Testing-Plan.md

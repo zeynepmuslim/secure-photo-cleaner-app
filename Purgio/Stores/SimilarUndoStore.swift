@@ -19,6 +19,13 @@ struct PersistedUndoAction: Codable {
 final class SimilarUndoStore {
     static let shared = SimilarUndoStore()
 
+    /// How many confirmed sets are kept (newest first). The whole file is rewritten on every save,
+    /// so an unbounded list turned into hundreds of MB of disk writes a day. A set dropped here just
+    /// stops being undoable; its photos stay where the user put them.
+    static let maxActions = 200
+    private static let maxAgeInDays = 30
+    private static let saveDelayNanoseconds: UInt64 = 2_000_000_000
+
     private let fileURL: URL
 
     private var cachedActions: [PersistedUndoAction] = []
@@ -50,7 +57,7 @@ final class SimilarUndoStore {
         let snapshot = cachedActions
         let url = fileURL
         persistTask = Task.detached(priority: .utility) {
-            try? await Task.sleep(nanoseconds: 300_000_000)
+            try? await Task.sleep(nanoseconds: Self.saveDelayNanoseconds)
             guard !Task.isCancelled else { return }
             Self.write(snapshot, to: url)
         }
@@ -76,12 +83,17 @@ final class SimilarUndoStore {
         assert(Thread.isMainThread, "SimilarUndoStore must be accessed from main thread")
         cachedActions.removeAll { $0.groupSignature == action.groupSignature }
         cachedActions.append(action)
+        if cachedActions.count > Self.maxActions {
+            cachedActions.removeFirst(cachedActions.count - Self.maxActions)
+        }
         persistToDisk()
     }
 
     func removeAction(forGroupSignature signature: String) {
         assert(Thread.isMainThread, "SimilarUndoStore must be accessed from main thread")
+        let countBefore = cachedActions.count
         cachedActions.removeAll { $0.groupSignature == signature }
+        guard cachedActions.count != countBefore else { return }
         persistToDisk()
     }
 
@@ -101,10 +113,14 @@ final class SimilarUndoStore {
         return ids
     }
 
-    private func pruneOldActions(olderThan days: Int = 30, now: Date) {
-        guard let cutoff = Calendar.current.date(byAdding: .day, value: -days, to: now) else { return }
+    private func pruneOldActions(now: Date) {
+        guard let cutoff = Calendar.current.date(byAdding: .day, value: -Self.maxAgeInDays, to: now) else { return }
         let countBefore = cachedActions.count
         cachedActions.removeAll { $0.timestamp < cutoff }
+        if cachedActions.count > Self.maxActions {
+            cachedActions.sort { $0.timestamp < $1.timestamp }
+            cachedActions.removeFirst(cachedActions.count - Self.maxActions)
+        }
         if cachedActions.count < countBefore {
             persistToDisk()
         }

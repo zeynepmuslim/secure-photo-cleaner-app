@@ -1,19 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@ / %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ / %2$@"
-          }
-        }
-      }
-    },
-    "%@%%" : {
-
-    },
     "accessCard.allowFullAccess" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1847,9 +1834,6 @@
           }
         }
       }
-    },
-    "filterCards.delete" : {
-
     },
     "filterCards.eyesClosedSubtitle" : {
       "extractionState" : "manual",

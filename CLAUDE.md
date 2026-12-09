@@ -357,13 +357,13 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
 | `MonthFilterStatusStore` | `Purgio/monthFilterStatus.json` | immediate async | main only; `[monthKey: finishedFilters]`; defines `FilterType` |
 | `ReviewProgressStore` | `Purgio/reviewProgress.json` | async on its queue | see **Review model** |
 | `StatsStore` | `Purgio/stats.json` | debounced 0.3 s | `NSLock` |
-| `SimilarUndoStore` | `Purgio/similarUndo.json` | detached task, debounced 0.3 s | main only; prunes entries older than 30 days at init |
+| `SimilarUndoStore` | `Purgio/similarUndo.json` | detached task, debounced 2 s | main only; at most 200 sets, the oldest dropped on save; prunes entries older than 30 days and trims to 200 at init. The whole file is rewritten on every save, so keep it small |
 | `ReminderDataCenter` | `Purgio/reminderData.json` | debounced 0.3 s | setters main only |
 | `DiagnosticsLog` | `Purgio/Diagnostics/session-current.log`, `session-<ms>.log` | async append on its queue | not JSON; rotated at launch, the 3 newest previous launches kept; a launch's file is cut to its newest half past 800 lines |
 | `CrashReporter` | `Purgio/Diagnostics/Pending/` (`exception-<ms>.txt`, `metrickit-<ms>.txt/.json`) | sync in the exception handler, else on its queue | removed when the report is sent or declined |
 | `EyeBlinkDetector` cache | `Purgio/eyeBlinkCache.json` | debounced 2 s | at most 5000 entries, oldest evicted first; saved as an ordered `[{id, isClosed}]` array so the order survives a relaunch (an old `[id: Bool]` file still loads) |
 | `StorageAnalysisManager` | `Purgio/storageAnalysisCache.json`, `Purgio/storageAnalysisProgress.json` | atomic, on its queue | |
-| `UndoHistoryManager` | **`undoHistory.json` at the Documents root** | debounced 1 s | at most 50 sessions, checked at load; empty sessions go first, then the oldest by latest action |
+| `UndoHistoryManager` | **`undoHistory.json` at the Documents root** | debounced 2 s | at most 100 actions per session (oldest dropped on each record, and at load) and 10 sessions (checked at load and whenever a session opens; empty sessions go first, then the oldest by latest action). The whole file is rewritten on every save, so keep it small |
 
 **`UserDefaults.standard`** keys are `private let fooKey = "foo"` constants behind computed properties. Defaults use an `object(forKey:) == nil` check.
 - **`SettingsStore`:**
@@ -1058,7 +1058,7 @@ These are real behaviors today. Don't build on them, and fix them only when aske
     -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO
   ```
 - **The checks run by hand:** `Scripts/forbidden-api-check.sh` and `Scripts/localization-check.sh`.
-- **Testing** (the details live in `.claude/rules/testing.md` and `.claude/rules/snapshot-tests.md`; the plan's history in `Docs/Testing-Plan.md`; the contributors' guide, linked from the README, in `Docs/Running-Tests.md`, which a change to a test script or workflow updates too):
+- **Testing** (the details live in `.claude/rules/testing.md` and `.claude/rules/snapshot-tests.md`; the plan's history in `Docs/Testing-Plan.md`, kept local and git-ignored; the contributors' guide, linked from the README, in `Docs/Running-Tests.md`, which a change to a test script or workflow updates too):
   - `PurgioTests`: unit, layout, localization and snapshot tests (Swift Testing, hosted by the app). `PurgioUITests`: XCUITest flows.
   - `Scripts/test.sh`: the unit tests. It finds the Xcode (`DEVELOPER_DIR`, else Xcode.app, else Xcode-beta.app) and the simulator (`PURGIO_TEST_DESTINATION`, else the first installed of iPhone 17 and iPhone Duo), and skips the snapshot and UI tests.
   - `Scripts/snapshots.sh record|verify`: the snapshot tests, run only when asked, against references kept local in the git-ignored `TestSnapshots/`.

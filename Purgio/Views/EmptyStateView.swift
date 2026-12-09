@@ -61,7 +61,7 @@ final class EmptyStateView: UIView {
     }
 
     /// How the board layout is arranged, picked on every layout pass from the iPhone Duo fold.
-    private enum LayoutMode {
+    enum LayoutMode {
         /// No splitting fold (phones, the cover display, Split View): the hero group centered
         /// above the actions on the baseline.
         case column
@@ -243,6 +243,7 @@ final class EmptyStateView: UIView {
     private lazy var primaryButton: DynamicGlassButton = {
         let button = DynamicGlassButton()
         button.addTarget(self, action: #selector(handleActionTap), for: .touchUpInside)
+        button.accessibilityIdentifier = "emptyState.primary"
         return button
     }()
 
@@ -260,6 +261,7 @@ final class EmptyStateView: UIView {
         config.baseForegroundColor = .label
         let button = UIButton(configuration: config)
         button.addTarget(self, action: #selector(handleSecondaryTap), for: .touchUpInside)
+        button.accessibilityIdentifier = "emptyState.secondary"
         return button
     }()
 
@@ -669,14 +671,25 @@ final class EmptyStateView: UIView {
 
     /// The mode for what this view sees right now, and the fold it's laid out around.
     private func currentMode() -> (mode: LayoutMode, fold: CGRect?) {
-        guard let fold = FoldRegion.splittingFold(in: self) else { return (.column, nil) }
-        let isFolded = FoldRegion.activeFold(in: self) != nil
+        let fold = FoldRegion.splittingFold(in: self)
+        let mode = Self.mode(
+            splittingFold: fold, isFolded: fold != nil && FoldRegion.activeFold(in: self) != nil,
+            horizontalSizeClass: traitCollection.horizontalSizeClass)
+        return (mode, mode == .column ? nil : fold)
+    }
+
+    /// The layout mode for a splitting fold (or none), whether the device is partly folded, and
+    /// the view's horizontal size class.
+    static func mode(
+        splittingFold fold: CGRect?, isFolded: Bool, horizontalSizeClass: UIUserInterfaceSizeClass
+    ) -> LayoutMode {
+        guard let fold = fold else { return .column }
         if fold.height > fold.width {
-            return (isFolded ? .book : .openSideways, fold)
+            return isFolded ? .book : .openSideways
         }
         // A horizontal fold only splits the inner display (regular width)
-        guard traitCollection.horizontalSizeClass == .regular else { return (.column, nil) }
-        return (isFolded ? .table : .openUpright, fold)
+        guard horizontalSizeClass == .regular else { return .column }
+        return isFolded ? .table : .openUpright
     }
 
     /// Picks the mode on every layout pass and swaps its constraint set only when it changes.
@@ -828,110 +841,28 @@ final class EmptyStateView: UIView {
 // MARK: - Previews
 
 #if DEBUG
-
 @available(iOS 17.0, *)
-#Preview("Icon + Title + Message") {
-    let vc = UIViewController()
-    let emptyState = EmptyStateView(frame: vc.view.bounds)
-    emptyState.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    emptyState.configure(
-        icon: "photo.on.rectangle.angled",
-        title: NSLocalizedString("monthHelpers.noResultsTitle", comment: ""),
-        message: NSLocalizedString("monthHelpers.noResultsMessage", comment: "")
-    )
-    emptyState.show(animated: false)
-    vc.view.addSubview(emptyState)
-    return vc
+#Preview("Stamp and buttons") {
+    PreviewCatalog.emptyStateView.make("Stamp and buttons")
 }
 
 @available(iOS 17.0, *)
-#Preview("Icon + Title + Message + Action") {
-    let vc = UIViewController()
-    let emptyState = EmptyStateView(frame: vc.view.bounds)
-    emptyState.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    emptyState.configure(
-        icon: "trash.slash",
-        title: NSLocalizedString("deleteBin.emptyMessage", comment: ""),
-        message: NSLocalizedString("deleteBin.yourDeleteBin", comment: ""),
-        actionTitle: NSLocalizedString("dashboard.getStarted", comment: ""),
-        onAction: {}
-    )
-    emptyState.show(animated: false)
-    vc.view.addSubview(emptyState)
-    return vc
+#Preview("Symbol") {
+    PreviewCatalog.emptyStateView.make("Symbol")
 }
 
 @available(iOS 17.0, *)
-#Preview("Icon + Title + Message + Both Buttons") {
-    let vc = UIViewController()
-    let emptyState = EmptyStateView(frame: vc.view.bounds)
-    emptyState.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    emptyState.configure(
-        icon: "exclamationmark.triangle",
-        title: "Access Denied",
-        message: "Please grant photo library access to use this feature.",
-        actionTitle: "Open Settings",
-        onAction: {},
-        secondaryActionTitle: "Learn More",
-        onSecondaryAction: {}
-    )
-    emptyState.show(animated: false)
-    vc.view.addSubview(emptyState)
-    return vc
+#Preview("With accessory") {
+    PreviewCatalog.emptyStateView.make("With accessory")
 }
 
 @available(iOS 17.0, *)
-#Preview("Title + Message Only") {
-    let vc = UIViewController()
-    let emptyState = EmptyStateView(frame: vc.view.bounds)
-    emptyState.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    emptyState.configure(
-        title: NSLocalizedString("similarPhotos.noneTitle", comment: ""),
-        message: NSLocalizedString("similarPhotos.noneMessageLibraryUncounted", comment: "")
-    )
-    emptyState.show(animated: false)
-    vc.view.addSubview(emptyState)
-    return vc
+#Preview("Legacy stack") {
+    PreviewCatalog.emptyStateView.make("Legacy stack")
 }
 
 @available(iOS 17.0, *)
-#Preview("Board: stamp + buttons") {
-    let vc = UIViewController()
-    vc.view.backgroundColor = .mainBackground
-    let emptyState = EmptyStateView(frame: vc.view.bounds)
-    emptyState.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    emptyState.configure(
-        hero: .stamp,
-        title: NSLocalizedString("deleteBin.allCleanedTitle", comment: ""),
-        message: NSLocalizedString("deleteBin.emptyHint", comment: ""),
-        actionTitle: NSLocalizedString("deleteBin.reviewAnother", comment: ""),
-        actionIcon: "play.fill",
-        onAction: {},
-        secondaryTitle: NSLocalizedString("deleteBin.done", comment: ""),
-        onSecondary: {}
-    )
-    emptyState.show(animated: false)
-    vc.view.addSubview(emptyState)
-    return vc
+#Preview("Short column", traits: .fixedLayout(width: 375, height: 667)) {
+    PreviewCatalog.emptyStateView.make("Symbol")
 }
-
-@available(iOS 17.0, *)
-#Preview("Board: symbol") {
-    let vc = UIViewController()
-    vc.view.backgroundColor = .mainBackground
-    let emptyState = EmptyStateView(frame: vc.view.bounds)
-    emptyState.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    emptyState.configure(
-        hero: .symbol("trash"),
-        title: NSLocalizedString("deleteBin.yourDeleteBin", comment: ""),
-        message: NSLocalizedString("deleteBin.emptyHint", comment: ""),
-        actionTitle: NSLocalizedString("deleteBin.reviewPhotos", comment: ""),
-        actionIcon: "play.fill",
-        onAction: {}
-    )
-    emptyState.show(animated: false)
-    vc.view.addSubview(emptyState)
-    return vc
-}
-
 #endif

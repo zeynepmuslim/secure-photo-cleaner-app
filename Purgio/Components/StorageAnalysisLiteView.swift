@@ -806,166 +806,48 @@ final class StorageAnalysisLiteView: UIView {
 }
 
 #if DEBUG
-    import SwiftUI
+@available(iOS 17.0, *)
+#Preview("Loading", traits: .fixedLayout(width: 394, height: 192)) {
+    PreviewCatalog.storageAnalysisLiteView.make("Loading")
+}
 
-    @available(iOS 17.0, *)
-    private struct StorageAnalysisLiteViewPreview: UIViewRepresentable {
-        let configure: (StorageAnalysisLiteView) -> Void
+@available(iOS 17.0, *)
+#Preview("Loaded", traits: .fixedLayout(width: 394, height: 192)) {
+    PreviewCatalog.storageAnalysisLiteView.make("Loaded")
+}
 
-        func makeUIView(context: Context) -> StorageAnalysisLiteView {
-            let view = StorageAnalysisLiteView()
-            configure(view)
-            return view
-        }
+@available(iOS 17.0, *)
+#Preview("Stale", traits: .fixedLayout(width: 394, height: 192)) {
+    PreviewCatalog.storageAnalysisLiteView.make("Stale")
+}
 
-        func updateUIView(_ uiView: StorageAnalysisLiteView, context: Context) {
-            configure(uiView)
-        }
+@available(iOS 17.0, *)
+#Preview("Saved", traits: .fixedLayout(width: 394, height: 192)) {
+    PreviewCatalog.storageAnalysisLiteView.make("Saved")
+}
 
-        func sizeThatFits(_ proposal: ProposedViewSize, uiView: StorageAnalysisLiteView, context: Context) -> CGSize? {
-            return CGSize(width: proposal.width ?? 360, height: 160)
-        }
-    }
+@available(iOS 17.0, *)
+#Preview("Scanning", traits: .fixedLayout(width: 394, height: 192)) {
+    PreviewCatalog.storageAnalysisLiteView.make("Scanning")
+}
 
-    @available(iOS 17.0, *)
-    #Preview("Lite - Loading", traits: .sizeThatFitsLayout) {
-        StorageAnalysisLiteViewPreview { view in
-            view.update(with: .loading)
-        }
-        .padding()
-    }
+@available(iOS 17.0, *)
+#Preview("iCloud", traits: .fixedLayout(width: 394, height: 192)) {
+    PreviewCatalog.storageAnalysisLiteView.make("iCloud")
+}
 
-    @available(iOS 17.0, *)
-    #Preview("Lite - Loaded", traits: .sizeThatFitsLayout) {
-        StorageAnalysisLiteViewPreview { view in
-            let data = StorageAnalysisData(
-                photosCount: 1200,
-                photosBytes: 12_000_000_000,
-                videosCount: 140,
-                videosBytes: 22_000_000_000,
-                totalDeviceBytes: 128_000_000_000,
-                availableBytes: 36_000_000_000,
-                lastAnalysisDate: Date()
-            )
-            view.update(with: .loaded(data))
-        }
-        .padding()
-    }
+@available(iOS 17.0, *)
+#Preview("Idle", traits: .fixedLayout(width: 394, height: 192)) {
+    PreviewCatalog.storageAnalysisLiteView.make("Idle")
+}
 
-    @available(iOS 17.0, *)
-    #Preview("Lite - Loaded (Stale)", traits: .sizeThatFitsLayout) {
-        StorageAnalysisLiteViewPreview { view in
-            let staleDate = Calendar.current.date(byAdding: .day, value: -10, to: Date()) ?? Date()
-            let data = StorageAnalysisData(
-                photosCount: 1200,
-                photosBytes: 12_000_000_000,
-                videosCount: 140,
-                videosBytes: 22_000_000_000,
-                totalDeviceBytes: 128_000_000_000,
-                availableBytes: 36_000_000_000,
-                lastAnalysisDate: staleDate
-            )
-            view.update(with: .loaded(data))
-        }
-        .padding()
-    }
+@available(iOS 17.0, *)
+#Preview("Error", traits: .fixedLayout(width: 394, height: 192)) {
+    PreviewCatalog.storageAnalysisLiteView.make("Error")
+}
 
-    @available(iOS 17.0, *)
-    #Preview("Lite - Error", traits: .sizeThatFitsLayout) {
-        StorageAnalysisLiteViewPreview { view in
-            view.update(with: .error(NSError(domain: "preview", code: 0)))
-        }
-        .padding()
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("Lite - Idle", traits: .sizeThatFitsLayout) {
-        StorageAnalysisLiteViewPreview { view in
-            view.update(with: .idle)
-        }
-        .padding()
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("Lite - With Space Saved", traits: .sizeThatFitsLayout) {
-        StorageAnalysisLiteViewPreview { view in
-            view.setDebugSavedBytesOverride(15_000_000_000)   // 15 GB saved
-
-            let data = StorageAnalysisData(
-                photosCount: 1200,
-                photosBytes: 12_000_000_000,   // 12 GB photos
-                videosCount: 140,
-                videosBytes: 22_000_000_000,   // 22 GB videos
-                totalDeviceBytes: 128_000_000_000,   // 128 GB device
-                availableBytes: 44_500_000_000,   // 44.5 GB available (includes saved space)
-                lastAnalysisDate: Date()
-            )
-            view.update(with: .loaded(data))
-        }
-        .padding()
-    }
-    @available(iOS 17.0, *)
-    #Preview("Lite - Loading with Info", traits: .sizeThatFitsLayout) {
-        StorageAnalysisLiteViewPreview { view in
-            view.setDebugSavedBytesOverride(15_000_000_000)   // 15 GB saved
-
-            view.update(
-                with: .loadingWithBasicInfo(
-                    totalBytes: 128_000_000_000,
-                    availableBytes: 30_000_000_000
-                ))
-        }
-        .padding()
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("Lite - Loading Progress", traits: .sizeThatFitsLayout) {
-        StorageAnalysisLiteViewPreview { view in
-            view.update(
-                with: .loadingWithBasicInfo(
-                    totalBytes: 128_000_000_000,
-                    availableBytes: 30_000_000_000
-                ))
-            view.setDebugProgress(phase: "photos", progress: 65)
-        }
-        .padding()
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("Lite - iCloud Basic", traits: .sizeThatFitsLayout) {
-        StorageAnalysisLiteViewPreview { view in
-            let data = StorageAnalysisData(
-                photosCount: 0,
-                photosBytes: 0,
-                videosCount: 0,
-                videosBytes: 0,
-                totalDeviceBytes: 128_000_000_000,
-                availableBytes: 36_000_000_000,
-                lastAnalysisDate: Date(),
-                iCloudPhotosSyncOn: true
-            )
-            view.update(with: .loaded(data))
-        }
-        .padding()
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("Lite - iCloud Basic with Saved", traits: .sizeThatFitsLayout) {
-        StorageAnalysisLiteViewPreview { view in
-            view.setDebugSavedBytesOverride(8_000_000_000)
-
-            let data = StorageAnalysisData(
-                photosCount: 0,
-                photosBytes: 0,
-                videosCount: 0,
-                videosBytes: 0,
-                totalDeviceBytes: 128_000_000_000,
-                availableBytes: 44_000_000_000,
-                lastAnalysisDate: Date(),
-                iCloudPhotosSyncOn: true
-            )
-            view.update(with: .loaded(data))
-        }
-        .padding()
-    }
+@available(iOS 17.0, *)
+#Preview("Compact", traits: .fixedLayout(width: 367, height: 192)) {
+    PreviewCatalog.storageAnalysisLiteView.make("Compact")
+}
 #endif

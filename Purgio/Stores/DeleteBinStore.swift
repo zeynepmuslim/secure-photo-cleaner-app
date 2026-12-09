@@ -11,16 +11,19 @@ final class DeleteBinStore {
     static let shared = DeleteBinStore()
 
     private let storageQueue = DispatchQueue(label: "com.galary.DeleteBinStore.storage")
-    private let fileURL: URL = {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return docs.appendingPathComponent("Purgio/deleteBin.json")
-    }()
+    private let fileURL: URL
 
     private var cachedIds: [String] = []
     private var cachedIdSet: Set<String> = []
     private var persistWorkItem: DispatchWorkItem?
 
-    private init() {
+    private convenience init() {
+        self.init(directory: StoragePaths.purgio)
+    }
+
+    /// Test seam: a store backed by `directory/deleteBin.json`. Production uses `.shared`.
+    init(directory: URL) {
+        fileURL = directory.appendingPathComponent("deleteBin.json")
         try? FileManager.default.createDirectory(
             at: fileURL.deletingLastPathComponent(),
             withIntermediateDirectories: true)
@@ -36,13 +39,31 @@ final class DeleteBinStore {
         persistWorkItem?.cancel()
         let url = fileURL
         let item = DispatchWorkItem {
-            if let data = try? JSONEncoder().encode(ids) {
-                try? data.write(to: url, options: [.atomic])
-            }
+            Self.write(ids, to: url)
         }
         persistWorkItem = item
         storageQueue.asyncAfter(deadline: .now() + 0.3, execute: item)
     }
+
+    private static func write(_ ids: [String], to url: URL) {
+        if let data = try? JSONEncoder().encode(ids) {
+            try? data.write(to: url, options: [.atomic])
+        }
+    }
+
+    #if DEBUG
+    /// Tests only: writes the pending change now instead of after the debounce.
+    func flush() {
+        assert(Thread.isMainThread)
+        persistWorkItem?.cancel()
+        persistWorkItem = nil
+        let ids = cachedIds
+        let url = fileURL
+        storageQueue.sync {
+            Self.write(ids, to: url)
+        }
+    }
+    #endif
 
     var count: Int {
         assert(Thread.isMainThread)

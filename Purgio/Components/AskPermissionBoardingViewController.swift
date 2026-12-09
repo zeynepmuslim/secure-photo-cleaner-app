@@ -205,6 +205,7 @@ final class AskPermissionBoardingViewController: UIViewController {
     private let allowButton: DynamicGlassButton = {
         let button = DynamicGlassButton()
         button.translatesAutoresizingMaskIntoConstraints = false
+        button.accessibilityIdentifier = "askPermission.allow"
         return button
     }()
 
@@ -836,24 +837,13 @@ final class AskPermissionBoardingViewController: UIViewController {
 }
 
 #if DEBUG
-    import SwiftUI
+@available(iOS 17.0, *)
+#Preview("Ask") {
+    PreviewCatalog.photoAccess.make("Ask")
+}
 
-    @available(iOS 17.0, *)
-    #Preview("Light Mode") {
-        let vc = AskPermissionBoardingViewController()
-        vc.overrideUserInterfaceStyle = .light
-        return vc
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("Dark Mode") {
-        let vc = AskPermissionBoardingViewController()
-        vc.overrideUserInterfaceStyle = .dark
-        return vc
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("No Action") {
-        AskPermissionBoardingViewController(status: .noAction)
-    }
+@available(iOS 17.0, *)
+#Preview("No action") {
+    PreviewCatalog.photoAccess.make("No action")
+}
 #endif

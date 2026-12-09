@@ -90,10 +90,12 @@ extension MonthReviewViewController {
         cardContainerView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(cardContainerView)
         cardContainerView.alpha = 0
+        cardContainerView.accessibilityIdentifier = "swipeDeck"
 
         statsLabel.translatesAutoresizingMaskIntoConstraints = false
         statsLabel.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
         statsLabel.textColor = .secondaryLabel
+        statsLabel.accessibilityIdentifier = "monthReview.stats"
         statsLabel.textAlignment = .center
         statsLabel.setContentCompressionResistancePriority(.required, for: .vertical)
         statsLabel.setContentHuggingPriority(.required, for: .vertical)
@@ -218,12 +220,14 @@ extension MonthReviewViewController {
         undoButton.translatesAutoresizingMaskIntoConstraints = false
         applyStandardUndoHistoryStyle(to: undoButton, systemImage: "arrow.uturn.backward")
         undoButton.addTarget(self, action: #selector(handleUndo), for: .touchUpInside)
+        undoButton.accessibilityIdentifier = "monthReview.undo"
         undoButton.isEnabled = false
         undoButton.alpha = 1.0
         
         historyButton.translatesAutoresizingMaskIntoConstraints = false
         applyStandardUndoHistoryStyle(to: historyButton, systemImage: "clock.arrow.circlepath")
         historyButton.addTarget(self, action: #selector(showUndoHistory), for: .touchUpInside)
+        historyButton.accessibilityIdentifier = "monthReview.history"
         historyButton.isEnabled = false
         historyButton.alpha = 1.0
 

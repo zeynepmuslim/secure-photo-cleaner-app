@@ -12,26 +12,39 @@ extension Int {
     /// A count in at most 4 characters: "950", "1.5K", "12K". The thousands suffix and the
     /// decimal separator follow the app's language, so Turkish reads "1,5B", "12B".
     var compactFormatted: String {
+        compactFormatted(suffix: CommonStrings.thousandsSuffix, formatter: Self.compactThousandsFormatter)
+    }
+
+    #if DEBUG
+    /// `compactFormatted` in a given language (`"en"`, `"tr"`) with its thousands suffix, for tests.
+    func compactFormatted(localization: String, suffix: String) -> String {
+        compactFormatted(suffix: suffix, formatter: Self.makeCompactThousandsFormatter(localization: localization))
+    }
+    #endif
+
+    private func compactFormatted(suffix: String, formatter: NumberFormatter) -> String {
         guard self >= 1_000 else { return "\(self)" }
-        let suffix = CommonStrings.thousandsSuffix
         if self >= 10_000 { return "\(self / 1_000)\(suffix)" }
         let thousands = NSNumber(value: Double(self) / 1_000)
-        let number = Self.compactThousandsFormatter.string(from: thousands) ?? "\(self / 1_000)"
+        let number = formatter.string(from: thousands) ?? "\(self / 1_000)"
         return number + suffix
     }
 
     /// One fraction digit at most, rounded down so a count is never overstated, in the
     /// app's language rather than the region's
-    private static let compactThousandsFormatter: NumberFormatter = {
+    private static let compactThousandsFormatter = makeCompactThousandsFormatter(
+        localization: Bundle.main.preferredLocalizations.first ?? "en")
+
+    private static func makeCompactThousandsFormatter(localization: String) -> NumberFormatter {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
-        formatter.locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+        formatter.locale = Locale(identifier: localization)
         formatter.usesGroupingSeparator = false
         formatter.minimumFractionDigits = 0
         formatter.maximumFractionDigits = 1
         formatter.roundingMode = .down
         return formatter
-    }()
+    }
 }
 
 extension Int {

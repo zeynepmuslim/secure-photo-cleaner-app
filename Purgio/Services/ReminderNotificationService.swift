@@ -54,6 +54,38 @@ final class ReminderNotificationService: NSObject {
         let monthDay: Int
     }
 
+    /// One scheduled reminder: its request id and the calendar components it repeats on.
+    struct ReminderTrigger: Equatable {
+        let requestId: String
+        let dateComponents: DateComponents
+    }
+
+    static let requestIdPrefix = "cleanupReminder"
+
+    /// The repeating trigger for `schedule`. The minute is random (0…59) and a weekly reminder
+    /// lands on one random weekday (1…7, Sunday first); the schedule's own minute and weekdays
+    /// aren't used yet (see CLAUDE.md, Known issues).
+    static func trigger<G: RandomNumberGenerator>(for schedule: ReminderSchedule,
+                                                  using generator: inout G) -> ReminderTrigger {
+        let minute = Int.random(in: 0...59, using: &generator)
+        var components = DateComponents()
+        components.hour = schedule.hour
+        components.minute = minute
+        let suffix: String
+        switch schedule.frequency {
+        case .daily:
+            suffix = "daily"
+        case .weekly:
+            let weekday = Int.random(in: 1...7, using: &generator)
+            components.weekday = weekday
+            suffix = "weekly_\(weekday)"
+        case .monthly:
+            components.day = schedule.monthDay
+            suffix = "monthly"
+        }
+        return ReminderTrigger(requestId: "\(requestIdPrefix).\(suffix)", dateComponents: components)
+    }
+
     private let fallbackEntries: [ReminderEntry] = {
         let title = NSLocalizedString("notification.title.fallback", comment: "Generic fallback notification title")
         let bodies = [
@@ -68,8 +100,6 @@ final class ReminderNotificationService: NSObject {
         ]
         return bodies.map { ReminderEntry(title: title, body: $0) }
     }()
-
-    private let requestIdPrefix = "cleanupReminder"
 
     func requestAuthorization(completion: @escaping (Bool) -> Void) {
         center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
@@ -107,39 +137,11 @@ final class ReminderNotificationService: NSObject {
             entries.append(randomFallback)
         }
 
-        let randomMinute = Int.random(in: 0...59)
-
-        switch schedule.frequency {
-        case .daily:
-            let entry = entries.randomElement() ?? fallbackEntries[0]
-            let content = makeContent(entry: entry)
-            let trigger = UNCalendarNotificationTrigger(
-                dateMatching: DateComponents(hour: schedule.hour, minute: randomMinute),
-                repeats: true
-            )
-            addRequest(idSuffix: "daily", content: content, trigger: trigger)
-        case .weekly:
-            let randomWeekday = Int.random(in: 1...7) // Sun–Sat
-            let entry = entries.randomElement() ?? fallbackEntries[0]
-            let content = makeContent(entry: entry)
-            var components = DateComponents()
-            components.weekday = randomWeekday
-            components.hour = schedule.hour
-            components.minute = randomMinute
-
-            let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
-            addRequest(idSuffix: "weekly_\(randomWeekday)", content: content, trigger: trigger)
-        case .monthly:
-            let entry = entries.randomElement() ?? fallbackEntries[0]
-            let content = makeContent(entry: entry)
-            var components = DateComponents()
-            components.day = schedule.monthDay
-            components.hour = schedule.hour
-            components.minute = randomMinute
-
-            let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
-            addRequest(idSuffix: "monthly", content: content, trigger: trigger)
-        }
+        var generator = SystemRandomNumberGenerator()
+        let plan = Self.trigger(for: schedule, using: &generator)
+        let entry = entries.randomElement() ?? fallbackEntries[0]
+        let trigger = UNCalendarNotificationTrigger(dateMatching: plan.dateComponents, repeats: true)
+        addRequest(identifier: plan.requestId, content: makeContent(entry: entry), trigger: trigger)
     }
 
     private func makeContent(entry: ReminderEntry) -> UNNotificationContent {
@@ -151,9 +153,9 @@ final class ReminderNotificationService: NSObject {
         return content
     }
 
-    private func addRequest(idSuffix: String, content: UNNotificationContent, trigger: UNNotificationTrigger) {
+    private func addRequest(identifier: String, content: UNNotificationContent, trigger: UNNotificationTrigger) {
         let request = UNNotificationRequest(
-            identifier: "\(requestIdPrefix).\(idSuffix)",
+            identifier: identifier,
             content: content,
             trigger: trigger
         )
@@ -161,7 +163,8 @@ final class ReminderNotificationService: NSObject {
     }
 
     private func removeScheduledReminders() {
-        center.getPendingNotificationRequests { [requestIdPrefix] requests in
+        center.getPendingNotificationRequests { requests in
+            let requestIdPrefix = Self.requestIdPrefix
             let identifiers =
                 requests
                 .map { $0.identifier }
@@ -246,7 +249,7 @@ final class ReminderNotificationService: NSObject {
 
         func getPendingCount(completion: @escaping (Int) -> Void) {
             center.getPendingNotificationRequests { requests in
-                let count = requests.filter { $0.identifier.hasPrefix(self.requestIdPrefix) }.count
+                let count = requests.filter { $0.identifier.hasPrefix(Self.requestIdPrefix) }.count
                 DispatchQueue.main.async { completion(count) }
             }
         }
@@ -263,7 +266,7 @@ extension ReminderNotificationService: UNUserNotificationCenterDelegate {
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let identifier = response.notification.request.identifier
-        guard identifier.hasPrefix(requestIdPrefix) else {
+        guard identifier.hasPrefix(Self.requestIdPrefix) else {
             completionHandler()
             return
         }

@@ -263,6 +263,14 @@ final class StorageAnalysisBottomSheet: UIViewController {
         private var previewState: StorageAnalysisState?
     #endif
 
+    /// What the Saved card shows: nothing in a preview, which would otherwise read the simulator's real stats
+    private var spaceSavedBytes: Int64 {
+        #if DEBUG
+            if previewState != nil { return 0 }
+        #endif
+        return statsStore.spaceSavedBytes
+    }
+
     // MARK: - Lifecycle
 
     override init(nibName nibNameOrNil: String?, bundle nibBundleOrNil: Bundle?) {
@@ -659,7 +667,7 @@ final class StorageAnalysisBottomSheet: UIViewController {
             }
             availableRow.configure(
                 color: .storageAvailable, name: Strings.available, count: nil, size: Self.format(data.availableBytes))
-            let saved = statsStore.spaceSavedBytes
+            let saved = spaceSavedBytes
             setSavedVisible(saved > 0, bytes: saved)
             let date = data.formattedLastAnalysis
             setStatus(data.isStale ? Strings.lastAnalyzedStale(date: date) : Strings.lastAnalyzed(date: date))
@@ -829,30 +837,23 @@ final class StorageAnalysisBottomSheet: UIViewController {
 // MARK: - Preview
 
 #if DEBUG
-    import SwiftUI
+@available(iOS 17.0, *)
+#Preview("Loaded") {
+    PreviewCatalog.storageAnalysisSheet.make("Loaded")
+}
 
-    private enum PreviewData {
-        static let loaded = StorageAnalysisData(
-            photosCount: 4312, photosBytes: 12_400_000_000,
-            videosCount: 286, videosBytes: 31_800_000_000,
-            totalDeviceBytes: 494_380_000_000, availableBytes: 25_610_000_000,
-            lastAnalysisDate: Date().addingTimeInterval(-3600))
-    }
+@available(iOS 17.0, *)
+#Preview("Scanning") {
+    PreviewCatalog.storageAnalysisSheet.make("Scanning")
+}
 
-    @available(iOS 17.0, *)
-    #Preview("Loaded") {
-        StorageAnalysisBottomSheet(previewState: .loaded(PreviewData.loaded))
-    }
+@available(iOS 17.0, *)
+#Preview("Not analyzed") {
+    PreviewCatalog.storageAnalysisSheet.make("Not analyzed")
+}
 
-    @available(iOS 17.0, *)
-    #Preview("Scanning") {
-        StorageAnalysisBottomSheet(
-            previewState: .loadingWithBasicInfo(totalBytes: 494_380_000_000, availableBytes: 25_610_000_000),
-            progress: 40)
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("Not analyzed") {
-        StorageAnalysisBottomSheet(previewState: .idle)
-    }
+@available(iOS 17.0, *)
+#Preview("Error") {
+    PreviewCatalog.storageAnalysisSheet.make("Error")
+}
 #endif

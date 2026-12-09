@@ -42,10 +42,7 @@ enum BinDecision {
         let monthKey = DateFormatterManager.shared.monthKey(from: date)
         let year = Calendar.current.component(.year, from: date)
         let yearKey = "year-\(year)"
-        // A sparse year is reviewed as one session, so its record is the year's, not the month's.
-        if !moveProgress(key: monthKey, mediaType: mediaType, to: type) {
-            moveProgress(key: yearKey, mediaType: mediaType, to: type)
-        }
+        moveProgress(monthKey: monthKey, yearKey: yearKey, mediaType: mediaType, to: type)
 
         let mediaTypeKey = String(mediaType.rawValue)
         UndoHistoryManager.shared.changeActionType(
@@ -57,23 +54,28 @@ enum BinDecision {
             to: type)
     }
 
-    /// One item moves from deleted to kept or stored in a month's or year's main record; reviewed
-    /// and the total stay. Returns false, changing nothing, when there's no record for the key.
+    /// One item moves from deleted to kept or stored in its month's main record, or in its year's
+    /// when the month has none (a sparse year is reviewed as one session, so its record is the
+    /// year's). Reviewed and the total stay. Returns the key it changed, nil when neither has a record.
     @discardableResult
-    private static func moveProgress(key: String, mediaType: PHAssetMediaType, to type: UndoAction.ActionType) -> Bool {
-        let store = ReviewProgressStore.shared
+    static func moveProgress(monthKey: String, yearKey: String, mediaType: PHAssetMediaType,
+                             to type: UndoAction.ActionType,
+                             in store: ReviewProgressStore = .shared) -> String? {
+        for key in [monthKey, yearKey] where moveProgress(key: key, mediaType: mediaType, to: type, in: store) {
+            return key
+        }
+        return nil
+    }
+
+    private static func moveProgress(key: String, mediaType: PHAssetMediaType, to type: UndoAction.ActionType,
+                                     in store: ReviewProgressStore) -> Bool {
         let recordKey = (mediaType == .video ? "video_" : "photo_") + key
         guard store.getAllProgress()[recordKey] != nil else { return false }
-        let progress = store.getProgress(forMonthKey: key, mediaType: mediaType)
-        store.saveProgress(
-            forMonthKey: key,
-            mediaType: mediaType,
-            currentIndex: progress.currentIndex,
-            reviewedCount: progress.reviewedCount,
-            deletedCount: max(0, progress.deletedCount - 1),
-            keptCount: progress.keptCount + (type == .keep ? 1 : 0),
-            storedCount: progress.storedCount + (type == .store ? 1 : 0),
-            originalTotalCount: progress.originalTotalCount)
+        var counts = store.counts(forMonthKey: key, mediaType: mediaType)
+        counts.deleted = max(0, counts.deleted - 1)
+        if type == .keep { counts.kept += 1 }
+        if type == .store { counts.stored += 1 }
+        store.save(counts, forMonthKey: key, mediaType: mediaType)
         return true
     }
 }

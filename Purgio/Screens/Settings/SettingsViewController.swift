@@ -6,7 +6,6 @@
 //
 
 import MessageUI
-import SwiftUI
 import UIKit
 
 // MARK: - Strings
@@ -229,13 +228,44 @@ final class SettingsViewController: UIViewController {
     private let madeByLabel = UILabel()
     private let versionLabel = UILabel()
 
-    private let settingsStore = SettingsStore.shared
-    private let statsStore = StatsStore.shared
-    private let storedStore = WillBeStoredStore.shared
+    private let settingsStore: SettingsStore
+    private let statsStore: StatsStore
+    private let storedStore: WillBeStoredStore
     private let storageManager = StorageAnalysisManager.shared
+
+    #if DEBUG
+    /// Previews only: shown instead of the manager's state, and Refresh starts no scan
+    var previewStorageState: StorageAnalysisState?
+    #endif
+
+    /// The storage card's state: the manager's, or a preview's
+    private var storageState: StorageAnalysisState {
+        #if DEBUG
+        if let previewStorageState { return previewStorageState }
+        #endif
+        return storageManager.currentState
+    }
 
     private let feedbackEmail = "zeynep.muslim@icloud.com"
     private let appStoreID = "6762494793"
+
+    // MARK: - Lifecycle
+
+    /// The stores are parameters for previews and tests; the app uses the defaults.
+    init(
+        settingsStore: SettingsStore = .shared,
+        statsStore: StatsStore = .shared,
+        storedStore: WillBeStoredStore = .shared
+    ) {
+        self.settingsStore = settingsStore
+        self.statsStore = statsStore
+        self.storedStore = storedStore
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -280,7 +310,7 @@ final class SettingsViewController: UIViewController {
             spaceSavedBytes: statsStore.spaceSavedBytes,
             storedCount: storedStore.count,
             reviewedCount: statsStore.totalReviewed)
-        storageAnalysisView.update(with: storageManager.currentState)
+        storageAnalysisView.update(with: storageState)
         updateInternetToggleState()
         updateSkipICloudToggleState()
         updateRemindersToggleState()
@@ -656,7 +686,7 @@ final class SettingsViewController: UIViewController {
     @objc private func storageAnalysisStateChanged() {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
-            self.storageAnalysisView.update(with: self.storageManager.currentState)
+            self.storageAnalysisView.update(with: self.storageState)
         }
     }
 
@@ -700,9 +730,16 @@ final class SettingsViewController: UIViewController {
         storageAnalysisView.translatesAutoresizingMaskIntoConstraints = false
         storageAnalysisView.onRefreshTapped = { [weak self] in
             HapticFeedbackManager.shared.impact(intensity: .light)
+            #if DEBUG
+            if self?.previewStorageState != nil { return }
+            #endif
             self?.storageManager.startAnalysis()
         }
-        storageAnalysisView.update(with: storageManager.currentState)
+        #if DEBUG
+        // Nothing saved: the card would otherwise read the simulator's real `StatsStore.shared`
+        if previewStorageState != nil { storageAnalysisView.setDebugSavedBytesOverride(0) }
+        #endif
+        storageAnalysisView.update(with: storageState)
 
         photoSectionLabel.text = Strings.photoManagement
         photoSectionLabel.font = ThemeManager.Fonts.titleFont(size: 12, weight: .semibold)
@@ -1489,7 +1526,14 @@ extension SettingsViewController: MFMailComposeViewControllerDelegate {
     }
 }
 
+#if DEBUG
 @available(iOS 17.0, *)
-#Preview {
-    SettingsViewController()
+#Preview("Fresh") {
+    PreviewCatalog.settings.make("Fresh")
 }
+
+@available(iOS 17.0, *)
+#Preview("Active") {
+    PreviewCatalog.settings.make("Active")
+}
+#endif

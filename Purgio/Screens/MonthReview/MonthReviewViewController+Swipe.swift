@@ -81,33 +81,15 @@ extension MonthReviewViewController {
                 springBackTopCard(topCard)
                 return
             }
-            let threshold: CGFloat = 100
-            let velocityThreshold: CGFloat = 800
-
-            // Thump arcs curve upward before going right, we require 60 degree from horizontal. to avoid treating a rightward arc as an up swipe.
-            let translationAngle = atan2(abs(translation.y), max(abs(translation.x), 1))
-            let velocityAngle = atan2(abs(velocity.y), max(abs(velocity.x), 1))
-            let upAngleThreshold = CGFloat.pi / 3  // 60
-            let isUpSwipe = (translation.y < -threshold && translationAngle > upAngleThreshold)
-                || (velocity.y < -velocityThreshold && velocityAngle > upAngleThreshold)
-
-            if isUpSwipe {
+            switch SwipeDecision.resolve(translation: translation, velocity: velocity) {
+            case .store:
                 completeSwipe(direction: .up)
-            } else {
-                let shouldSwipeHorizontal = abs(translation.x) > threshold || abs(velocity.x) > velocityThreshold
-
-                if shouldSwipeHorizontal {
-                    let isRightSwipe: Bool
-                    if abs(translation.x) > 10 {
-                        isRightSwipe = translation.x > 0
-                    } else {
-                        isRightSwipe = velocity.x > 0
-                    }
-                    completeSwipe(direction: isRightSwipe ? .right : .left)
-                } else {
-                    // Not enough movement, spring back
-                    springBackTopCard(topCard)
-                }
+            case .keep:
+                completeSwipe(direction: .right)
+            case .delete:
+                completeSwipe(direction: .left)
+            case .springBack:
+                springBackTopCard(topCard)
             }
         default: break
         }

@@ -363,37 +363,23 @@ private enum Strings {
 // MARK: - Preview
 
 #if DEBUG
-import SwiftUI
-
-private struct ScanMeterPreview: UIViewRepresentable {
-    let state: ScanMeterState
-    var isCompact = false
-
-    func makeUIView(context: Context) -> ScanMeterView {
-        let view = ScanMeterView()
-        view.isCompact = isCompact
-        view.update(with: state, animated: false)
-        return view
-    }
-
-    func updateUIView(_ uiView: ScanMeterView, context: Context) {}
+@available(iOS 17.0, *)
+#Preview("Starting", traits: .fixedLayout(width: 402, height: 380)) {
+    PreviewCatalog.scanMeterView.make("Starting")
 }
 
 @available(iOS 17.0, *)
-#Preview("Checking") {
-    ScanMeterPreview(state: ScanMeterState(
-        checked: 23, found: 3, total: 57, findsTitle: "Found",
-        footnote: "About 8 s left", footnoteAccessibility: "about 8 seconds left"))
-        .fixedSize()
+#Preview("Checking", traits: .fixedLayout(width: 402, height: 380)) {
+    PreviewCatalog.scanMeterView.make("Checking")
 }
 
 @available(iOS 17.0, *)
-#Preview("Starting, compact") {
-    ScanMeterPreview(
-        state: ScanMeterState(
-            checked: nil, total: 57, findsTitle: "Found",
-            footnote: "Getting photos ready", footnoteAccessibility: "Getting photos ready"),
-        isCompact: true)
-        .fixedSize()
+#Preview("Done", traits: .fixedLayout(width: 402, height: 380)) {
+    PreviewCatalog.scanMeterView.make("Done")
+}
+
+@available(iOS 17.0, *)
+#Preview("Compact", traits: .fixedLayout(width: 375, height: 280)) {
+    PreviewCatalog.scanMeterView.make("Compact")
 }
 #endif

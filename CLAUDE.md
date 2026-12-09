@@ -50,7 +50,8 @@ Purgio is **plain UIKit MVC**. There are no view models, coordinators, routers o
 
 ### Dependencies: `.shared` singletons
 Dependencies are `final class` singletons with `static let shared` and `private init()`. The one exception is `EyeBlinkDetector`, whose `init` is internal.
-- View controllers either cache them (`private let statsStore = StatsStore.shared`) or call `.shared` inline.
+- **Test seams:** stores and managers with a JSON file or `UserDefaults` also have an internal designated `init(directory:)` / `init(defaults:)` (`EyeBlinkDetector`: `init(cacheDirectory:)`, paths from `StoragePaths`); their `private convenience init()` builds `.shared` from it. Shipping code never calls these inits; only tests and the DEBUG `PreviewStores` (`Purgio/PreviewSupport/`) do. Their test-only `flush()` (write the debounced change now) sits inside `#if DEBUG`.
+- View controllers either cache them (`private let statsStore = StatsStore.shared`) or call `.shared` inline. A screen whose stores a preview or test swaps takes them as init parameters with `.shared` defaults: `SettingsViewController.init(settingsStore:statsStore:storedStore:)`, `LuckyPickerSheetViewController.init(reviewProgressStore:)`; so does `DashboardCardManager.init(defaults:statsStore:progressStore:)`. Seam rules: `.claude/rules/testing.md`.
 - Don't create a singleton for screen state. Add one only for app-wide state or a PhotoKit / OS wrapper.
 
 | Singleton | Owns |
@@ -120,7 +121,8 @@ Declare each name as a `Notification.Name` extension next to its owner, with the
   - Views re-apply in `layoutSubviews()`, e.g. `StorageAnalysisLiteView.applyHeaderLayoutVariant()`, `DashboardCard.applySizeVariant()` and `FilterCard` (how much of its text fits its own height).
   - View controllers configure in `viewDidLayoutSubviews` or `viewWillAppear`, either behind a once-flag (`didSetupLayout` in Onboarding, `didConfigureForSize` in TipJar and SimilarPhotosHelpSheet) or re-applied whenever the value changes (`appliedToolbarShowsTitles` in UndoHistory).
   - **Compact variants follow the view's own width**, not the window's, so they follow display, column and Split View changes:
-    - Cards compare `bounds.width` with `GeneralConstants.CompactContentWidth`: `fullWidthCard` (350) for full-width cards (`DashboardCard`, `StorageAnalysisLiteView`, `StorageAnalysisView`'s legend), `halfWidthCard` (167) for two-up cards (`FilterCard`'s `.link` style). Both are calibrated so 375pt iPhones get the compact look and 390pt+ the regular one.
+    - Full-width cards (`DashboardCard`, `StorageAnalysisLiteView`, `StorageAnalysisView`'s legend) compare `bounds.width` with `GeneralConstants.CompactContentWidth.fullWidthCard` (350), calibrated so 375pt iPhones get the compact look and 390pt+ the regular one.
+    - `FilterCard` follows its own height, not its width: `.link` turns tall from `Layout.tallMinimumHeight` (110) with `allowsTallVariant`, and a `.tile` under `tileMinimumHeight` packs tighter. `halfWidthCard` (167) is no longer read by app code; only `ComponentCompactVariantTests` uses it, as the two-up tile width.
     - UndoHistory's toolbar shows titles only when the widest one fits a button of the toolbar's own width.
   - Sheet detents still read `view.window?.bounds ?? view.bounds`: `<= 667` tall gets large detents.
 - **Scale** comes from `traitCollection.displayScale`.
@@ -133,7 +135,7 @@ Declare each name as a `Notification.Name` extension next to its owner, with the
 - **Tokens:** use `GeneralConstants` (`Purgio/Others/Constants.swift`) instead of new literals:
   - `EdgePadding.small` 10, `EdgePadding.medium` 16, `EdgePadding.content` 20, `EdgePadding.cardInner` 18 (cards' inner padding). Values are positive; apply the edge's sign at the constraint.
   - `CornerRadius.card` 16
-  - `CompactContentWidth.fullWidthCard` 350, `CompactContentWidth.halfWidthCard` 167
+  - `CompactContentWidth.fullWidthCard` 350, `CompactContentWidth.halfWidthCard` 167 (unused by app code, see above)
   - Vertical rail (`DuoLayout.RailPadding`, `Purgio/Others/DuoLayout.swift`): `nextToRail` 6, `bottom` 20, `cornerClearance` 18
   - `ButtonSize.small` 30, `medium` 44, `mediumLarge` 50, `large` 56
   - `Spacer.buttonBottom` 24, `Spacer.foldGap` 12 (clearance from the Duo fold region on either side: MonthReview, TipJar)
@@ -183,7 +185,7 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
     - MonthReview (`+Fold.swift`): a vertical fold splits the undo/history row (undo ends before the fold, history starts after it). In the table layout (`+TablePose.swift`; the table pose, and the upright inner display fully open) the stats and the card sit above the base: partly folded they end at the horizontal fold and the base below it holds the saved trackpad/keys choice; fully open the deck takes about 70% and the keys 30%; in the book pose the video play button moves to the larger side of the fold. Held sideways (`+Landscape.swift`), the bottom row splits at the fold (Undo + History before it, the bin button's slot after it) and the video controls split into two capsules there.
     - SimilarPhotos (`+Fold.swift`): sideways the sets in pairs, one on each side of the fold, with the bottom row under the second column; upright the summary card and a spotlight set on the raised half, the other sets and the bottom row on the base (see **Similar photos**).
     - ProcessingLoading (`+Fold.swift`): sideways the filter's glyph and name in the leading half, the meter and the bottom row in the trailing half; upright the filter on the raised half, the meter and the bottom row on the base (see **Processing loading**).
-    - DeleteBin: a vertical fold splits the grid into two equal halves on either side of the fold line (`FoldSplitFlowLayout` widens the gap there). The half with less room sets the cell size, so the other side gets a wider margin.
+    - DeleteBin: a vertical fold splits the grid into two equal halves on either side of the fold line (`FoldSplitFlowLayout` widens the gap there; `DeleteBinGridGeometry.make(…)` in its own file computes the columns, cell side, insets and split). The half with less room sets the cell size, so the other side gets a wider margin.
     - The wide "Delete All" bin button keeps to the trailing side of the fold in the book pose.
     - Settings: sideways two columns, the impact tiles, Storage and Support on one side and the settings groups and About on the other; upright a raised half (impact tiles, then Storage | Support in one row) over a base with the settings groups and About. Each pane scrolls on its own (see **Settings**).
     - Split controls the same way Home splits content: use `splittingFold` so they don't jump when the device folds, center the gap on the fold line while fully open, and clear the whole fold region (`activeFold`'s width) while folded.
@@ -192,6 +194,7 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
   - `isDuoDisplay(_ window:)`: either Duo display, from the window's traits and safe area (regular width, or compact width with a horizontal safe area). The tip jar's detents and `PrivacyShieldArtView`'s phone use it.
   - `railSide(_:in:)`: the physical side (`.left` / `.right`). The rail sits on the app's outer edge: right on the full display, left in Split View on the left half.
   - `railEdge(_:in:)`: the same as a layout edge (`.leading` / `.trailing`), for leading/trailing constraints.
+  - **Pure overloads (test seams):** each view-reading helper above calls a pure one that `PurgioTests/Layout` tests without a Duo: `isVerticalRail(tabBarSize:)`, `isDuoDisplay(horizontalSizeClass:safeAreaInsets:)`, `railSide(railFrame:in:)`, `railEdge(side:layoutDirection:)`. `FoldRegion` does the same: `fold(in:includeInactive:)` maps `reservedRegions` to `FoldRegion.Candidate`s (`frame`, `isActive`) and calls `fold(from:bounds:includeInactive:)`; also `activeFold(from:bounds:)`, `splittingFold(from:bounds:)` and the one-third rule alone, `splittingFold(fold:bounds:)`. Likewise `EmptyStateView.mode(splittingFold:isFolded:horizontalSizeClass:)` (`LayoutMode` is internal), `SegmentedBarView.segmentWidths(_:barWidth:)` and `ReviewCapsuleView.segmentHeights(values:barHeight:gap:minimumHeight:)`. Change the rule in the pure overload, never in the wrapper.
 - **Bar items are standard titled `UIBarButtonItem`s, never `customView`s.** The system can then move them into the vertical bar or the overflow menu. Give every item a `title`, even when it shows an image. Shared items live in `UIBarButtonItem+Common.swift` (`.helpItem`, `.luckyItem`, `.tableLayoutItem`). Set `visibilityPriority` (iOS 27.1) on screens with more than one item, so the frequent action overflows last.
 - **Horizontal edges come from the safe area, never the superview.**
   - Every view a view controller adds to `view` pins its sides to `view.safeAreaLayoutGuide.leadingAnchor` / `trailingAnchor`, never to `view.leadingAnchor` / `trailingAnchor`.
@@ -337,7 +340,7 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
 
 **Shape of a JSON store:**
 - `final class`, `.shared`, with an in-memory cache.
-- `init` creates `Documents/Purgio/` and loads synchronously.
+- `init` creates its directory (`StoragePaths.purgio`, `Documents/Purgio/`, for `.shared`) and loads synchronously.
 - Writes go through `try? data.write(to:options: .atomic)` on a private serial `DispatchQueue`.
 - Errors are swallowed with `try?`.
 
@@ -353,9 +356,9 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
 | `StatsStore` | `Purgio/stats.json` | debounced 0.3 s | `NSLock` |
 | `SimilarUndoStore` | `Purgio/similarUndo.json` | detached task, debounced 0.3 s | main only; prunes entries older than 30 days at init |
 | `ReminderDataCenter` | `Purgio/reminderData.json` | debounced 0.3 s | setters main only |
-| `EyeBlinkDetector` cache | `Purgio/eyeBlinkCache.json` | debounced 2 s | at most 5000 entries, oldest evicted first |
+| `EyeBlinkDetector` cache | `Purgio/eyeBlinkCache.json` | debounced 2 s | at most 5000 entries, oldest evicted first; saved as an ordered `[{id, isClosed}]` array so the order survives a relaunch (an old `[id: Bool]` file still loads) |
 | `StorageAnalysisManager` | `Purgio/storageAnalysisCache.json`, `Purgio/storageAnalysisProgress.json` | atomic, on its queue | |
-| `UndoHistoryManager` | **`undoHistory.json` at the Documents root** | debounced 1 s | at most 50 sessions |
+| `UndoHistoryManager` | **`undoHistory.json` at the Documents root** | debounced 1 s | at most 50 sessions, checked at load; empty sessions go first, then the oldest by latest action |
 
 **`UserDefaults.standard`** keys are `private let fooKey = "foo"` constants behind computed properties. Defaults use an `object(forKey:) == nil` check.
 - **`SettingsStore`:**
@@ -440,7 +443,7 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
   - **Set** when a filter returns nothing, when a filter review completes, and when a fully reviewed month drops to 0 items.
   - **Cleared** when a non-empty filter loads, and by `clearAllFinishedFilters(month)` when a month's item count grows.
   - A finished card can't be opened.
-- **Total-count resync:** MonthsList and MonthFilterCards compare the live count with `originalTotalCount`. Year keys are resynced only by MonthFilterCards' `resyncYearTotal`, once its year preload finishes; a missing total is filled in.
+- **Total-count resync:** MonthsList and MonthFilterCards compare the live count with `originalTotalCount`, both through `ReviewProgressMath` (`resync`; MonthsList uses `resyncKnownTotal`, which leaves a missing total alone so listing never writes a record for an unopened month). Year keys are resynced only by MonthFilterCards' `resyncYearTotal`, once its year preload finishes; a missing total is filled in.
   - **Grew:** save the new total and clear the finished flags.
   - **Shrank:** clamp reviewed, deleted, kept, stored and `currentIndex`.
 - **Filters per media type** (`MonthFilterStatusStore.filters(for:)`):
@@ -495,7 +498,7 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
   `navigateOnTab` selects the tab, pops to root, then pushes after 0.1 s.
 - **Lucky picker** (`LuckyPickerSheetViewController`, a detent fitted to its content):
   - A system wheel with three columns (Media, Month, Filter) turns, column by column, to a pick made first.
-  - **Weighted pick** (`roll(_:)`): media by `√` of the items left across its unfinished months, months by `√` left, filters by `√` of what's left for them in the month. Screenshots, Screen Recordings, Slow Motion and Time-lapse count their subtype in the month (`PhotoLibraryService.subtypeMonthCounts`, loaded once with the buckets) minus the filter key's reviewed count, ×1.5. Largest First (×0.5) and Eyes Closed (×0.35) take a fixed share of the month, since they can't be counted without a scan. Finished or empty filters never come up.
+  - **Weighted pick** (`roll(_:)`, the weights in `LuckyPickerWeights`): media by `√` of the items left across its unfinished months, months by `√` left, filters by `√` of what's left for them in the month. Screenshots, Screen Recordings, Slow Motion and Time-lapse count their subtype in the month (`PhotoLibraryService.subtypeMonthCounts`, loaded once with the buckets) minus the filter key's reviewed count, ×1.5. Largest First (×0.5) and Eyes Closed (×0.35) take a fixed share of the month, since they can't be counted without a scan. Finished or empty filters never come up.
   - **Interactive:** a tap or a vertical swipe on a column (`wheelTouchView` over the non-interactive picker) rolls that column at random, never choosing a value by hand. Columns after it keep their pick while it still fits (its month in the media, its filter in the month) and roll when it doesn't. Shuffle rolls all three. There are no locks. VoiceOver: each column is an adjustable element; swiping up or down, or double-tapping, rolls it.
   - **Look** (board C4b): a material-blurred sheet; the column titles are pale blue chips (`.luckyChipBackground` / `.luckyChipText`) moved onto their wheel columns after layout; the wheel reaches `wheelBandOverhang` (10) past the column so the gray band spans it; Shuffle stays gray with an ink title and Go is a blue pill. When a spin lands, a `.luckyPickFlash` band and blue copies of the picks fade in (0.35 s), hold (0.25 s) and fade out (0.9 s) with a success haptic; none with Reduce Motion.
   - Go pushes `MonthReviewViewController(filterContext:)` with `navigationSource = .luckyPicker`.
@@ -600,7 +603,7 @@ Board "Filter loading · K1·A on every size". The loading screen for the slow f
   3. Wrap each in a `ReviewAsset` through `PhotoProcessor`.
   4. Start index: the first unprocessed asset from index 0 (`firstUnprocessedIndex`), in both the early batch and the full list. With `skipICloudPhotos` on and internet off, iCloud-only assets are skipped too. The saved `currentIndex` is never the starting point: the asset array can change between sessions (imports sort in before it, real deletions shift it, skipped iCloud assets become reachable).
   5. Then show the empty state, the completion summary, or the deck. Prefetch the next 3 at preview quality.
-- **Swipe thresholds** (`+Swipe.swift`):
+- **Swipe thresholds** (`SwipeDecision.resolve`, called from `+Swipe.swift`):
   - **While dragging:** the card rotates by `x / width × 0.2`. Edge gradients start after 15pt, with alpha = distance / 200.
   - **Release, distance:** 100pt; **velocity:** 800pt/s.
   - **Up** needs `y < −100` **and** an angle above **60°** from horizontal, or `vy < −800` at above 60°. A thumb's arc curves upward before going right, so a rightward arc mustn't count as up.
@@ -823,14 +826,14 @@ There is **one global `FloatingBinButton`**, owned by `MainTabBarController` and
   - `.count(n)`: the plain bin count.
   - `.increment(n)`: "+n" during a review session.
   - `.wide`: "Delete All" / "Delete" on DeleteBin.
-  - Morph with `morphToWide` / `morphToCompact`. Counts use a monospaced digit font. In a slot (`setFitsSlot(_:)`, set by `setBinButtonPlacement`) the side insets drop to `EdgePadding.small`, the title stays on one line and counts above 99 show "99+" (increments stay `compactFormatted`). `FloatingBinButton.slotWidth(forCount:)` measures the width a slot needs for a count, for screens that size the slot to the button. The `accessibilityIdentifier` is `floatingBinButton`.
+  - Morph with `morphToWide` / `morphToCompact`. Counts use a monospaced digit font. In a slot (`setFitsSlot(_:)`, set by `setBinButtonPlacement`) the side insets drop to `EdgePadding.small`, the title stays on one line and counts above 99 show "99+" (increments stay `compactFormatted`). `FloatingBinButton.slotWidth(forCount:)` measures the width a slot needs for a count, for screens that size the slot to the button. The `accessibilityIdentifier` is `floatingBinButton` (the UI tests read its label: "+N" in a deck, "Delete All" in the bin).
 - **Screens drive it through `FloatingBinButtonController`:**
   ```swift
   private var binController: FloatingBinButtonController? { tabBarController as? FloatingBinButtonController }
   binController?.configureBinButton(mode: .count(n), monthKey: monthKey, monthTitle: monthTitle,
                                     tapHandler: { [weak self] in self?.handleBinTap() })
   ```
-  - Other methods: `configureWideBinButton(title:monthKey:monthTitle:tapHandler:)`, `showBinButton()`, `hideBinButton()`, `setBinButtonSuppressed(_:)` (hides the button while an empty or finished state's own bottom row takes its place; every push, pop and tab switch turns it off, so a screen suppresses again in `viewDidAppear`).
+  - Other methods: `configureWideBinButton(title:monthKey:monthTitle:tapHandler:)`, `showBinButton()`, `hideBinButton()`, `setBinButtonSuppressed(_:)` (hides the button while an empty or finished state's own bottom row takes its place; every push, pop and tab switch turns it off, so a screen suppresses again in `viewDidAppear`). A suppressed button stays hidden when its wide title changes: `MainTabBarController.setWideBinTitle(_:enabled:)` puts its alpha back to 0, since the button's own disabled dimming would undo the suppression (after Remove emptied the bin, "Delete All" showed over the empty state's button).
   - Configure it in `viewWillAppear`. MonthReview and SimilarPhotos hide it when they're popped.
 - **Visibility:** hidden on the Home and Settings tabs, unless the top view controller is MonthReview, MonthFilterCards, ProcessingLoading, DeleteBin or SimilarPhotos (Lucky and dashboard pushes). It isn't updated during an animated transition.
 - **Mode changes:**
@@ -917,7 +920,9 @@ English is the source; Turkish is translated in full. **Translate a language com
   - **Never edit `Localizable.xcstrings` by hand.**
 - **Build phase:** "Generate Localizable.xcstrings" runs `Localization/csv_to_xcstrings.py` and **overwrites** the root `Localizable.xcstrings`.
   - Every entry is written as `extractionState: manual`, `state: translated`, and a literal `\n` becomes a newline.
-  - The phase runs **after** Resources, so a CSV change may only show up on the next build.
+  - The output is byte-for-byte what Xcode saves (keys sorted case-insensitively, `"key" : value`, no trailing newline), and the file is written only when its content changes, so neither a build nor opening it in Xcode leaves a diff.
+  - The phase runs **before** Sources and Resources, so a CSV change is in the same build.
+  - String extraction is off (`SWIFT_EMIT_LOC_STRINGS = NO` for the project, the app and the widget): Xcode must not add keys of its own (`"state" : "new"` entries). Every key comes from the CSV.
   - It writes into `SRCROOT`, which is why the app target has `ENABLE_USER_SCRIPT_SANDBOXING = NO`.
   - To regenerate by hand: `python3 Localization/csv_to_xcstrings.py --csv Localization/translations.csv --output Localizable.xcstrings`.
 - **Keys:** `<screenOrFeature>.<camelCaseKey>`, e.g. `deleteBin.binCountTitle`, `storageAnalysis.saved`, `notification.title.binHasItems`, `widget.scanningPhotos`, `common.cancel`.
@@ -949,9 +954,14 @@ English is the source; Turkish is translated in full. **Translate a language com
 
 - **Dev menu:** `MainTabBarController`'s `#if DEBUG` extension, opened by shaking the device. It schedules test notifications (5 s and 60 s), shows the pending count, and has "Dev Menu Kapat" (hide until relaunch). Its strings are Turkish.
   - **That extension overrides `viewDidAppear`, so the main class body must not override it**, or the Debug build breaks.
-- **Previews:** every UI file ends with `#if DEBUG` → `import SwiftUI` → `@available(iOS 17.0, *) #Preview(...)`, using `UIViewRepresentable` wrappers.
-  - Preview and debug hooks: `init(previewState:)` (TipJar), `init(debugImage:)` (StoreTutorial), `configureForEmptyPreview()` (DeleteBin), and the storage views' `setDebug…`.
+- **Previews:** every UI file ends with `#if DEBUG` → `@available(iOS 17.0, *) #Preview(...)`.
+  - **Catalog files** (21 so far) have one UIKit `#Preview` per state, no `import SwiftUI`, sized like the catalog's state: `#Preview("Loaded", traits: .fixedLayout(width: 394, height: 192)) { PreviewCatalog.storageAnalysisLiteView.make("Loaded") }`. A new state goes into `PreviewCatalog` first, then gets a `#Preview` that calls `make`; the snapshot tests pick it up.
+  - Files not migrated yet keep the old shape (`import SwiftUI` + `UIViewRepresentable` wrappers). Move a file to the catalog when you touch its previews, unless it needs PhotoKit (see `.claude/rules/testing.md`).
+  - **`Purgio/PreviewSupport/`** holds the catalog (`PreviewCatalog`, `PreviewSamples`, `PreviewStores`, `UIViewController+Preview`). Every file is `#if DEBUG`, and the folder is excluded from Release by `EXCLUDED_SOURCE_FILE_NAMES = "*/PreviewSupport/*"` on the app target's Release config.
+  - Preview and debug hooks: `init(previewState:)` (TipJar, StorageAnalysisBottomSheet), `HomeViewController.init(preview:)`, `LuckyPickerSheetViewController.init(previewMonths:reviewProgressStore:)`, `SettingsViewController.previewStorageState`, `init(debugImage:)` (StoreTutorial), `configureForEmptyPreview()` (DeleteBin), and the storage views' `setDebug…`.
+  - **Previews never read the simulator's real data.** The storage cards and the storage sheet read `StatsStore.shared` for the saved bytes, so every preview pins them: the catalog's storage views always pass `setDebugSavedBytesOverride` (0 unless the state sets a value), and Home's preview, Settings with `previewStorageState` and the sheet with `previewState` show 0. A swipe on the test simulator once changed the snapshots through it. A new preview of a view that reads a `.shared` store pins that value the same way.
   - Keep preview-only code inside `#if DEBUG`.
+- **`UITestingLaunchMode`** (`Application/UITestingLaunchMode.swift`): the `-uiTesting` launch argument resets the app's data for UI tests; it does nothing in Release. `AppDelegate.isRunningUnitTests` skips the startup work and `SceneDelegate`'s window under unit tests (see `.claude/rules/testing.md`).
 - `ReminderNotificationService`'s DEBUG extension adds `scheduleTestNotification(afterSeconds:)` and `getPendingCount`.
 - Turn on `iCloudSyncLogger` by setting `shouldLog = true` locally. Never commit it on.
 
@@ -993,7 +1003,7 @@ These are real behaviors today. Don't build on them, and fix them only when aske
 - **Cancelling a filter scan doesn't stop the work.** `PhotoProcessor`'s streams run in an inner `Task` that nobody cancels (no `onTermination`), so after Cancel on the loading screen the scan runs to its end unseen.
 - **Unused storage title strings** since every storage surface took the shared `common.storageTitle` (rows kept in the CSV): `storageLite.storage`, `storageSheet.title`, `settings.storageCardTitle`, `settings.storageAnalysis`.
 - **Unused `processing.*` strings** since the loading screen's redesign (rows kept in the CSV): `analyzingFileSizes`, `calculating`, `estimateRemaining`, `initializingDetector`, `loadingPhotos`, `scanningFaces`, `warmingUp`.
-- **`ReviewProgressStore` / `MonthFilterStatusStore`** fall back to `NSTemporaryDirectory()` when Documents is unavailable.
+- **Every store falls back to `NSTemporaryDirectory()`** when Documents is unavailable (`StoragePaths.documents`).
 - **`SimilarPhotosViewController`** uses the legacy `PHPhotoLibrary.authorizationStatus()` without `.readWrite`.
 - **`MonthStatItemView`'s previews** sit outside `#if DEBUG`.
 - **Tracked user files:** `xcuserdata/` and `UserInterfaceState.xcuserstate` are tracked despite `.gitignore`. Never stage changes to them.
@@ -1012,26 +1022,34 @@ These are real behaviors today. Don't build on them, and fix them only when aske
 
 ## Building and testing
 
-- **Project:** Xcode project `Purgio.xcodeproj`, objectVersion 77, no Swift packages.
-  - **File-system synchronized groups:** new `.swift` files under `Purgio/` or `StorageAnalysisWidget/` join their target automatically. Build phases and frameworks still live in the pbxproj.
-  - **Schemes:** `Purgio` (app) and `StorageAnalysisWidgetExtension`.
+- **Project:** Xcode project `Purgio.xcodeproj`, objectVersion 77. The app and the widget link no Swift package.
+  - **The one package exception:** swift-snapshot-testing (`SnapshotTesting`, `from: 1.19.0`), linked to the `PurgioTests` target only. Never link it, or any other package, to the app or the widget.
+  - **File-system synchronized groups:** new `.swift` files under `Purgio/`, `StorageAnalysisWidget/`, `PurgioTests/` or `PurgioUITests/` join their target automatically. Build phases and frameworks still live in the pbxproj.
+  - **Schemes:** `Purgio` (app; its test action runs `PurgioTests` and `PurgioUITests`) and `StorageAnalysisWidgetExtension`.
   - **Frameworks** linked explicitly in the app target: StoreKit and PhotosUI (keep it). The widget links SwiftUI and WidgetKit.
   - **App target build phases, in order:**
     1. Forbidden API check
     2. Localization check
-    3. Sources
-    4. Frameworks
-    5. Resources
-    6. Embed Foundation Extensions
-    7. Generate Localizable.xcstrings
-- **`xcode-select` may point at CommandLineTools.** Build with the installed Xcode, which has the iOS 27.1 SDK for the Duo APIs:
+    3. Generate Localizable.xcstrings
+    4. Sources
+    5. Frameworks
+    6. Resources
+    7. Embed Foundation Extensions
+- **`xcode-select` may point at CommandLineTools.** Build with the installed Xcode (`/Applications/Xcode.app`, or `/Applications/Xcode-beta.app` where that's the one installed; it needs the iOS 27.1+ SDK for the Duo APIs):
   ```sh
   DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
     xcodebuild -project Purgio.xcodeproj -scheme Purgio \
     -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO
   ```
 - **The checks run by hand:** `Scripts/forbidden-api-check.sh` and `Scripts/localization-check.sh`.
-- **There is no test target and no linter.** Verify a change by building it and running it in the simulator.
+- **Testing** (the details live in `.claude/rules/testing.md` and `.claude/rules/snapshot-tests.md`; the plan's history in `Docs/Testing-Plan.md`; the contributors' guide, linked from the README, in `Docs/Running-Tests.md`, which a change to a test script or workflow updates too):
+  - `PurgioTests`: unit, layout, localization and snapshot tests (Swift Testing, hosted by the app). `PurgioUITests`: XCUITest flows.
+  - `Scripts/test.sh`: the unit tests. It finds the Xcode (`DEVELOPER_DIR`, else Xcode.app, else Xcode-beta.app) and the simulator (`PURGIO_TEST_DESTINATION`, else the first installed of iPhone 17 and iPhone Duo), and skips the snapshot and UI tests.
+  - `Scripts/snapshots.sh record|verify`: the snapshot tests, run only when asked, against references kept local in the git-ignored `TestSnapshots/`.
+  - `Scripts/snapshots.sh diff`: runs no tests; builds `TestSnapshots/Diff/index.html` (reference, new render and their difference for each failure of the last run, from the script or Xcode) and opens it (`SNAPSHOTS_NO_OPEN=1` doesn't).
+  - `Scripts/seed-simulator-photos.sh <udid>`: seeds a simulator's library from `PurgioUITests/Fixtures/Media/` before the UI tests (the fixtures come from `Scripts/generate-ui-test-fixtures.py`).
+  - There is no linter.
+- **Tests don't replace building the change and running it in the simulator:**
   - UI changes: the iPhone 17 and both iPhone Duo displays, in light and dark (see **iPhone Duo → Verifying**).
   - Deployment-target-sensitive code also needs a check on the oldest simulator runtime you have.
 - **Simulator limits:** the simulator has no iCloud Photos, so iCloud paths need a device with Optimize iPhone Storage on. Live Activities and background tasks are best checked on a device.

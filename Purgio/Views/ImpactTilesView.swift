@@ -570,42 +570,28 @@ private extension UILabel {
 // MARK: - Preview
 
 #if DEBUG
-import SwiftUI
+@available(iOS 17.0, *)
+#Preview("Nothing yet", traits: .fixedLayout(width: 394, height: 240)) {
+    PreviewCatalog.impactTilesView.make("Nothing yet")
+}
 
 @available(iOS 17.0, *)
-#Preview {
-    let states: [(Int64, Int, Int)] = [
-        (0, 0, 0),
-        (0, 3, 1240),
-        (48_000_000, 1, 12),
-        (248_630_000_000, 4812, 31407),
-        (1_240_000_000_000, 12345, 128904)
-    ]
-    let widths: [CGFloat] = [335, 362, 400]
+#Preview("Counts, nothing saved", traits: .fixedLayout(width: 394, height: 200)) {
+    PreviewCatalog.impactTilesView.make("Counts, nothing saved")
+}
 
-    let stack = UIStackView()
-    stack.axis = .vertical
-    stack.alignment = .leading
-    stack.spacing = 12
-    stack.translatesAutoresizingMaskIntoConstraints = false
-    for width in widths {
-        for (saved, stored, reviewed) in states {
-            let card = ImpactTilesView()
-            card.configure(spaceSavedBytes: saved, storedCount: stored, reviewedCount: reviewed)
-            stack.addArrangedSubview(card)
-            card.widthAnchor.constraint(equalToConstant: width).isActive = true
-        }
-    }
+@available(iOS 17.0, *)
+#Preview("Saved", traits: .fixedLayout(width: 394, height: 200)) {
+    PreviewCatalog.impactTilesView.make("Saved")
+}
 
-    let scrollView = UIScrollView()
-    scrollView.backgroundColor = .mainBackground
-    scrollView.addSubview(stack)
-    NSLayoutConstraint.activate([
-        stack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 16),
-        stack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor, constant: 16),
-        stack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor, constant: -16),
-        stack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -16)
-    ])
-    return scrollView
+@available(iOS 17.0, *)
+#Preview("Large numbers", traits: .fixedLayout(width: 394, height: 200)) {
+    PreviewCatalog.impactTilesView.make("Large numbers")
+}
+
+@available(iOS 17.0, *)
+#Preview("Narrow", traits: .fixedLayout(width: 367, height: 300)) {
+    PreviewCatalog.impactTilesView.make("Narrow")
 }
 #endif

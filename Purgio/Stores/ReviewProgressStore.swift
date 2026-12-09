@@ -12,15 +12,16 @@ final class ReviewProgressStore {
     static let shared = ReviewProgressStore()
     
     private let storageQueue = DispatchQueue(label: "ReviewProgressStore.storage")
-    private let fileURL: URL = {
-        let base = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-        let dir = base?.appendingPathComponent("Purgio", isDirectory: true)
-        return (dir ?? URL(fileURLWithPath: NSTemporaryDirectory()))
-            .appendingPathComponent("reviewProgress.json")
-    }()
+    private let fileURL: URL
     private var cachedProgress: [String: MonthProgress]?
     
-    private init() {
+    private convenience init() {
+        self.init(directory: StoragePaths.purgio)
+    }
+
+    /// Test seam: a store backed by `directory/reviewProgress.json`. Production uses `.shared`.
+    init(directory: URL) {
+        fileURL = directory.appendingPathComponent("reviewProgress.json")
         storageQueue.async { [self] in
             _ = loadCacheIfNeeded()
         }
@@ -127,6 +128,26 @@ final class ReviewProgressStore {
         saveProgress(forMonthKey: monthKey, mediaType: mediaType, currentIndex: 0, reviewedCount: 0, deletedCount: 0, keptCount: 0, storedCount: 0, originalTotalCount: 0)
     }
     
+    /// The record for a key as `ReviewCounts` (all zeros when there's none).
+    func counts(forMonthKey monthKey: String, mediaType: PHAssetMediaType = .image) -> ReviewCounts {
+        let p = getProgress(forMonthKey: monthKey, mediaType: mediaType)
+        return ReviewCounts(currentIndex: p.currentIndex, reviewed: p.reviewedCount, deleted: p.deletedCount,
+                            kept: p.keptCount, stored: p.storedCount, total: p.originalTotalCount)
+    }
+
+    func save(_ counts: ReviewCounts, forMonthKey monthKey: String, mediaType: PHAssetMediaType = .image) {
+        saveProgress(forMonthKey: monthKey, mediaType: mediaType, currentIndex: counts.currentIndex,
+                     reviewedCount: counts.reviewed, deletedCount: counts.deleted, keptCount: counts.kept,
+                     storedCount: counts.stored, originalTotalCount: counts.total)
+    }
+
+    #if DEBUG
+    /// Tests only: waits for the writes already queued.
+    func flush() {
+        storageQueue.sync {}
+    }
+    #endif
+
     func getAllProgress() -> [String: (currentIndex: Int, reviewedCount: Int, deletedCount: Int, keptCount: Int, storedCount: Int, originalTotalCount: Int)] {
         return storageQueue.sync {
             let progressDict = loadCacheIfNeeded()

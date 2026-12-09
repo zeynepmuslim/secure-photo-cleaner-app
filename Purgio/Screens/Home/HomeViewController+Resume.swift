@@ -33,6 +33,12 @@ extension HomeViewController {
     /// Reads every in-progress month and sparse year off main, then shows them; with none in
     /// progress, the newest ones not started yet.
     func loadResumeItems() {
+        #if DEBUG
+        if isPreview {
+            applyResumeItems(previewResumeItems)
+            return
+        }
+        #endif
         guard photoLibraryService.authorizationStatus() != .notDetermined else { return }
         resumeLoadTask?.cancel()
         resumeLoadTask = Task { [weak self] in

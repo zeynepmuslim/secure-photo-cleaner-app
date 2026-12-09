@@ -123,21 +123,13 @@ final class StorageLedgerRowView: UIView {
 }
 
 #if DEBUG
-    import SwiftUI
+@available(iOS 17.0, *)
+#Preview("With count", traits: .fixedLayout(width: 372, height: 92)) {
+    PreviewCatalog.storageLedgerRowView.make("With count")
+}
 
-    @available(iOS 17.0, *)
-    private struct StorageLedgerRowPreview: UIViewRepresentable {
-        func makeUIView(context: Context) -> StorageLedgerRowView {
-            let row = StorageLedgerRowView()
-            row.configure(color: .photo100, name: "Photos", count: "4,312 photos", size: "12.4 GB")
-            return row
-        }
-
-        func updateUIView(_ uiView: StorageLedgerRowView, context: Context) {}
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("Ledger row", traits: .sizeThatFitsLayout) {
-        StorageLedgerRowPreview().frame(width: 340, height: 60).padding()
-    }
+@available(iOS 17.0, *)
+#Preview("No count", traits: .fixedLayout(width: 372, height: 92)) {
+    PreviewCatalog.storageLedgerRowView.make("No count")
+}
 #endif

@@ -394,3 +394,25 @@ final class MonthProgressRowView: UIView {
         }
     }
 }
+
+#if DEBUG
+@available(iOS 17.0, *)
+#Preview("Not started", traits: .fixedLayout(width: 394, height: 110)) {
+    PreviewCatalog.monthProgressRowView.make("Not started")
+}
+
+@available(iOS 17.0, *)
+#Preview("In progress", traits: .fixedLayout(width: 394, height: 110)) {
+    PreviewCatalog.monthProgressRowView.make("In progress")
+}
+
+@available(iOS 17.0, *)
+#Preview("Done", traits: .fixedLayout(width: 394, height: 110)) {
+    PreviewCatalog.monthProgressRowView.make("Done")
+}
+
+@available(iOS 17.0, *)
+#Preview("Year", traits: .fixedLayout(width: 394, height: 110)) {
+    PreviewCatalog.monthProgressRowView.make("Year")
+}
+#endif

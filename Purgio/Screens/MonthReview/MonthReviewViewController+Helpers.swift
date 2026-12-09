@@ -386,115 +386,39 @@ extension MonthReviewViewController {
         guard !reviewAssets.isEmpty else { return }
 
         let progressKey = makeProgressKey()
-        let previousProgress = progressStore.getProgress(forMonthKey: progressKey, mediaType: mediaType)
-
-//        print("[FILTER-STATS] saveProgress() called — filter=\(filterContext), progressKey=\(progressKey)")
-//        print(
-//            "[FILTER-STATS]   current counts: deleted=\(deletedCount), kept=\(keptCount), stored=\(storedCount), originalTotal=\(originalTotalCount), currentIndex=\(currentIndex)"
-//        )
-//        print(
-//            "[FILTER-STATS]   previousProgress: deleted=\(previousProgress.deletedCount), kept=\(previousProgress.keptCount), stored=\(previousProgress.storedCount), reviewed=\(previousProgress.reviewedCount), originalTotal=\(previousProgress.originalTotalCount)"
-//        )
-
-        let filterUpdate = (
-            monthKey: progressKey, mediaType: mediaType,
-            currentIndex: currentIndex,
-            reviewedCount: deletedCount + keptCount + storedCount,
-            deletedCount: deletedCount,
-            keptCount: keptCount,
-            storedCount: storedCount,
-            originalTotalCount: originalTotalCount
-        )
+        let reviewed = deletedCount + keptCount + storedCount
+        let sessionCounts = ReviewCounts(
+            currentIndex: currentIndex, reviewed: reviewed, deleted: deletedCount,
+            kept: keptCount, stored: storedCount, total: originalTotalCount)
 
         if currentIndex > 0 {
             ReminderDataCenter.shared.markReviewActivity(
                 monthKey: monthKey,
                 mediaType: mediaType,
-                reviewedCount: deletedCount + keptCount + storedCount,
+                reviewedCount: reviewed,
                 totalCount: originalTotalCount
             )
         }
 
-        if filterContext != .none {
-            guard previousProgress.originalTotalCount == 0 || previousProgress.originalTotalCount == originalTotalCount
-            else {
-                print(
-//                    "[FILTER-STATS]  originalTotalCount changed (\(previousProgress.originalTotalCount) → \(originalTotalCount)) — skipping delta sync"
-                )
-                progressStore.saveProgress(
-                    forMonthKey: filterUpdate.monthKey, mediaType: filterUpdate.mediaType,
-                    currentIndex: filterUpdate.currentIndex, reviewedCount: filterUpdate.reviewedCount,
-                    deletedCount: filterUpdate.deletedCount, keptCount: filterUpdate.keptCount,
-                    storedCount: filterUpdate.storedCount, originalTotalCount: filterUpdate.originalTotalCount
-                )
-                return
-            }
-
-            let deltaReviewed = (deletedCount + keptCount + storedCount) - previousProgress.reviewedCount
-            let deltaDeleted = deletedCount - previousProgress.deletedCount
-            let deltaKept = keptCount - previousProgress.keptCount
-            let deltaStored = storedCount - previousProgress.storedCount
-
-//            print("[FILTER-STATS]   DELTA SYNC: deltaReviewed=\(deltaReviewed), deltaDeleted=\(deltaDeleted), deltaKept=\(deltaKept), deltaStored=\(deltaStored)")
-
-            if deltaReviewed != 0 || deltaDeleted != 0 || deltaKept != 0 || deltaStored != 0 {
-                let mainProgress = progressStore.getProgress(forMonthKey: monthKey, mediaType: mediaType)
-//                print("[FILTER-STATS]   mainProgress (monthKey=\(monthKey)): deleted=\(mainProgress.deletedCount), kept=\(mainProgress.keptCount), stored=\(mainProgress.storedCount), reviewed=\(mainProgress.reviewedCount), originalTotal=\(mainProgress.originalTotalCount)")
-
-                let mainTotal: Int
-                if mainProgress.originalTotalCount > 0 {
-                    mainTotal = mainProgress.originalTotalCount
-                } else {
-                    mainTotal = originalTotalCount
-//                    print("[FILTER-STATS]  mainProgress.originalTotalCount was 0, using filter's originalTotalCount=\(originalTotalCount) as fallback")
-                }
-
-                let newReviewed = max(0, mainProgress.reviewedCount + deltaReviewed)
-                let newDeleted = max(0, mainProgress.deletedCount + deltaDeleted)
-                let newKept = max(0, mainProgress.keptCount + deltaKept)
-                let newStored = max(0, mainProgress.storedCount + deltaStored)
-
-                let clampedReviewed = mainTotal > 0 ? min(newReviewed, mainTotal) : newReviewed
-                let actionSum = newDeleted + newKept + newStored
-                let scale: Double =
-                    (actionSum > clampedReviewed && clampedReviewed > 0)
-                    ? Double(clampedReviewed) / Double(actionSum)
-                    : 1.0
-                let clampedDeleted = scale < 1.0 ? Int(Double(newDeleted) * scale) : newDeleted
-                let clampedKept = scale < 1.0 ? Int(Double(newKept) * scale) : newKept
-                let clampedStored = scale < 1.0 ? Int(Double(newStored) * scale) : newStored
-
-//                print("[FILTER-STATS]   WRITING to main key: reviewed=\(clampedReviewed), deleted=\(clampedDeleted), kept=\(clampedKept), stored=\(clampedStored), originalTotal=\(max(mainTotal, mainProgress.originalTotalCount)), scale=\(scale)")
-
-                progressStore.batchSave([
-                    filterUpdate,
-                    (
-                        monthKey: monthKey, mediaType: mediaType,
-                        currentIndex: mainProgress.currentIndex,
-                        reviewedCount: clampedReviewed,
-                        deletedCount: clampedDeleted,
-                        keptCount: clampedKept,
-                        storedCount: clampedStored,
-                        originalTotalCount: max(mainTotal, mainProgress.originalTotalCount)
-                    )
-                ])
-            } else {
-//                print("[FILTER-STATS]   ALL DELTAS ARE 0 — no propagation to main key!")
-                progressStore.saveProgress(
-                    forMonthKey: filterUpdate.monthKey, mediaType: filterUpdate.mediaType,
-                    currentIndex: filterUpdate.currentIndex, reviewedCount: filterUpdate.reviewedCount,
-                    deletedCount: filterUpdate.deletedCount, keptCount: filterUpdate.keptCount,
-                    storedCount: filterUpdate.storedCount, originalTotalCount: filterUpdate.originalTotalCount
-                )
-            }
+        // A filter session's change is delta-synced into the month's main record in one batch
+        // (`ReviewProgressMath.mainRecordAfterFilterSave`); otherwise only this session's key is saved.
+        if filterContext != .none,
+           let main = ReviewProgressMath.mainRecordAfterFilterSave(
+               filter: sessionCounts,
+               filterBefore: progressStore.counts(forMonthKey: progressKey, mediaType: mediaType),
+               main: progressStore.counts(forMonthKey: monthKey, mediaType: mediaType)) {
+            progressStore.batchSave([
+                (monthKey: progressKey, mediaType: mediaType,
+                 currentIndex: sessionCounts.currentIndex, reviewedCount: sessionCounts.reviewed,
+                 deletedCount: sessionCounts.deleted, keptCount: sessionCounts.kept,
+                 storedCount: sessionCounts.stored, originalTotalCount: sessionCounts.total),
+                (monthKey: monthKey, mediaType: mediaType,
+                 currentIndex: main.currentIndex, reviewedCount: main.reviewed,
+                 deletedCount: main.deleted, keptCount: main.kept,
+                 storedCount: main.stored, originalTotalCount: main.total),
+            ])
         } else {
-//            print("[FILTER-STATS]   (no filter, skipping delta sync)")
-            progressStore.saveProgress(
-                forMonthKey: filterUpdate.monthKey, mediaType: filterUpdate.mediaType,
-                currentIndex: filterUpdate.currentIndex, reviewedCount: filterUpdate.reviewedCount,
-                deletedCount: filterUpdate.deletedCount, keptCount: filterUpdate.keptCount,
-                storedCount: filterUpdate.storedCount, originalTotalCount: filterUpdate.originalTotalCount
-            )
+            progressStore.save(sessionCounts, forMonthKey: progressKey, mediaType: mediaType)
         }
     }
 

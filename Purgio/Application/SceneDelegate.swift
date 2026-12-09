@@ -18,7 +18,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(
         _ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions
     ) {
-        guard let windowScene = (scene as? UIWindowScene) else { return }
+        // Under unit tests the scene stays empty: tests build their own windows on it.
+        guard let windowScene = (scene as? UIWindowScene), !AppDelegate.isRunningUnitTests else { return }
 
         let window = UIWindow(windowScene: windowScene)
 
@@ -30,6 +31,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             image: UIImage(systemName: "house"),
             selectedImage: UIImage(systemName: "house.fill")
         )
+        dashboardNavController.tabBarItem.accessibilityIdentifier = "tab.home"
 
         // Photos tab
         let photosViewController = MonthsListViewController(mediaType: .image)
@@ -39,6 +41,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             image: UIImage(systemName: "photo"),
             selectedImage: UIImage(systemName: "photo.fill")
         )
+        photosNavController.tabBarItem.accessibilityIdentifier = "tab.photos"
 
         // Videos tab
         let videosViewController = MonthsListViewController(mediaType: .video)
@@ -48,6 +51,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             image: UIImage(systemName: "video"),
             selectedImage: UIImage(systemName: "video.fill")
         )
+        videosNavController.tabBarItem.accessibilityIdentifier = "tab.videos"
 
         // Settings tab
         let settingsViewController = SettingsViewController()
@@ -57,6 +61,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             image: UIImage(systemName: "gearshape"),
             selectedImage: UIImage(systemName: "gearshape.fill")
         )
+        settingsNavController.tabBarItem.accessibilityIdentifier = "tab.settings"
 
         // Tab bar controller
         let tabBarController = MainTabBarController()
@@ -68,7 +73,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
         self.window = window
 
-        showLaunchSplash(in: windowScene)
+        if !UITestingLaunchMode.skipsSplash {
+            showLaunchSplash(in: windowScene)
+        }
 
         ReminderNotificationService.shared.syncScheduleIfNeeded()
 //        #if DEBUG

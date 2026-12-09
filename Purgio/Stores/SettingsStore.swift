@@ -10,7 +10,7 @@ import Foundation
 final class SettingsStore {
     static let shared = SettingsStore()
     
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
     private let internetAccessKey = "allowInternetAccess"
     private let internetOverrideActiveKey = "internetOverrideActive"
     private let skipICloudPhotosKey = "skipICloudPhotos"
@@ -25,7 +25,14 @@ final class SettingsStore {
     private let reminderMonthDayKey = "reminderMonthDay"
     private let tablePoseControlsLayoutKey = "tablePoseControlsLayout"
 
-    private init() {}
+    private convenience init() {
+        self.init(defaults: .standard)
+    }
+
+    /// Test seam: a store backed by `defaults`. Production uses `.shared` (`UserDefaults.standard`).
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+    }
     
     var allowInternetAccess: Bool {
         get {

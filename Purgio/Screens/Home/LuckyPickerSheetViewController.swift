@@ -50,15 +50,6 @@ final class LuckyPickerSheetViewController: UIViewController {
         case filter
     }
 
-    /// How likely each choice is, against `√items left`. The targeted filters have a real count
-    /// and get a boost; Largest First and Eyes Closed can't be counted without a scan, so they
-    /// take a fixed share of the month.
-    private enum Weights {
-        static let targetedBoost: Double = 1.5
-        static let largestShare: Double = 0.5
-        static let eyesClosedShare: Double = 0.35
-    }
-
     struct FilterOption {
         let title: String
         let context: FilterContext
@@ -291,7 +282,7 @@ final class LuckyPickerSheetViewController: UIViewController {
     private var occlusionRows: [OcclusionRow] = []
 
     private let photoLibraryService = PhotoLibraryService.shared
-    private let reviewProgressStore = ReviewProgressStore.shared
+    private let reviewProgressStore: ReviewProgressStore
 
     private var photoMonths: [MonthOption] = []
     private var videoMonths: [MonthOption] = []
@@ -343,10 +334,29 @@ final class LuckyPickerSheetViewController: UIViewController {
 
     // MARK: - Lifecycle
 
-    override init(nibName nibNameOrNil: String?, bundle nibBundleOrNil: Bundle?) {
+    /// The store is a parameter for previews and tests; the app uses the default.
+    init(reviewProgressStore: ReviewProgressStore = .shared) {
+        self.reviewProgressStore = reviewProgressStore
         super.init(nibName: nil, bundle: nil)
         configureSheet()
     }
+
+    #if DEBUG
+    /// Previews only: the months and subtype counts PhotoKit would give
+    struct PreviewMonths {
+        var photos: [MonthOption]
+        var videos: [MonthOption]
+        var subtypeCounts: [FilterContext: [String: Int]] = [:]
+    }
+
+    private var previewMonths: PreviewMonths?
+
+    /// Previews only: the sheet with fixed months instead of the library's buckets
+    convenience init(previewMonths: PreviewMonths, reviewProgressStore: ReviewProgressStore = .shared) {
+        self.init(reviewProgressStore: reviewProgressStore)
+        self.previewMonths = previewMonths
+    }
+    #endif
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
@@ -357,7 +367,19 @@ final class LuckyPickerSheetViewController: UIViewController {
         applyBlurredBackground()
         setupUI()
         setupConstraint()
+        #if DEBUG
+        if let previewMonths {
+            photoMonths = previewMonths.photos
+            videoMonths = previewMonths.videos
+            didLoadBuckets()
+            subtypeCounts = previewMonths.subtypeCounts
+            didLoadMonths()
+        } else {
+            loadMonths()
+        }
+        #else
         loadMonths()
+        #endif
 
         if #available(iOS 17.0, *) {
             registerForTraitChanges([UITraitUserInterfaceStyle.self]) {
@@ -831,42 +853,39 @@ final class LuckyPickerSheetViewController: UIViewController {
 
     // MARK: - Weighted Pick
 
-    /// Items still to review in a month: its record's total minus what's reviewed, or the
-    /// bucket's count before it has a record.
+    /// Items still to review in a month (`LuckyPickerWeights.remaining`).
     private func remaining(_ month: MonthOption, media: MediaOption) -> Int {
         let progress = reviewProgressStore.getProgress(forMonthKey: month.key, mediaType: media.mediaType)
-        guard progress.originalTotalCount > 0 else { return month.totalCount }
-        return max(0, progress.originalTotalCount - progress.reviewedCount)
+        return LuckyPickerWeights.remaining(
+            total: progress.originalTotalCount, reviewed: progress.reviewedCount, bucketCount: month.totalCount)
     }
 
     private func weight(of media: MediaOption) -> Double {
         let left = availableMonths(for: media).reduce(0) { $0 + remaining($1, media: media) }
-        return Double(left).squareRoot()
+        return LuckyPickerWeights.weight(remaining: left)
     }
 
     private func weight(of month: MonthOption, media: MediaOption) -> Double {
-        Double(remaining(month, media: media)).squareRoot()
+        LuckyPickerWeights.weight(remaining: remaining(month, media: media))
     }
 
     /// 0 for a filter that's finished or has nothing left in the month, so it never comes up.
     private func weight(of filter: FilterOption, in month: MonthOption, media: MediaOption) -> Double {
         let type = MonthFilterStatusStore.FilterType(filterContext: filter.context)
-        guard !type.isComplete(monthKey: month.key, mediaType: media.mediaType) else { return 0 }
-        let monthWeight = weight(of: month, media: media)
+        var subtypeLeft = 0
         switch filter.context {
-        case .none:
-            return monthWeight
-        case .largeFiles:
-            return monthWeight * Weights.largestShare
-        case .eyesClosed:
-            return monthWeight * Weights.eyesClosedShare
         case .screenshots, .screenRecordings, .slowMotion, .timeLapse:
             let count = subtypeCounts[filter.context]?[month.key] ?? 0
             let filterKey = "\(month.key)_\(type.rawValue)"
-            let reviewed = reviewProgressStore.getProgress(forMonthKey: filterKey, mediaType: media.mediaType).reviewedCount
-            let left = count - reviewed
-            return left > 0 ? Double(left).squareRoot() * Weights.targetedBoost : 0
+            subtypeLeft = count - reviewProgressStore.getProgress(forMonthKey: filterKey, mediaType: media.mediaType).reviewedCount
+        case .none, .largeFiles, .eyesClosed:
+            break
         }
+        return LuckyPickerWeights.filterWeight(
+            filter.context,
+            isFinished: type.isComplete(monthKey: month.key, mediaType: media.mediaType),
+            monthRemaining: remaining(month, media: media),
+            subtypeLeft: subtypeLeft)
     }
 
     /// The filters that can come up in the current month, with their weights.
@@ -879,14 +898,8 @@ final class LuckyPickerSheetViewController: UIViewController {
 
     /// One of `items`, each as likely as its weight; nil when none weighs anything.
     private func weightedRandom<T>(_ items: [(T, Double)]) -> T? {
-        let total = items.reduce(0) { $0 + max(0, $1.1) }
-        guard total > 0 else { return nil }
-        var target = Double.random(in: 0..<total)
-        for (item, weight) in items where weight > 0 {
-            if target < weight { return item }
-            target -= weight
-        }
-        return items.last { $0.1 > 0 }?.0
+        var generator = SystemRandomNumberGenerator()
+        return LuckyPickerWeights.weightedRandom(items, using: &generator)
     }
 
     /// Rolls `requested` by weight. A later column keeps its pick while it still fits (its month
@@ -1561,25 +1574,13 @@ private final class WheelRowView: UIView {
 }
 
 #if DEBUG
-    import SwiftUI
+@available(iOS 17.0, *)
+#Preview("Months", traits: .fixedLayout(width: 375, height: 300)) {
+    PreviewCatalog.luckyPicker.make("Months")
+}
 
-    @available(iOS 17.0, *)
-    private struct LuckyPickerSheetViewControllerPreview:
-        UIViewControllerRepresentable
-    {
-        func makeUIViewController(context: Context) -> LuckyPickerSheetViewController {
-            return LuckyPickerSheetViewController()
-        }
-
-        func updateUIViewController(_ uiViewController: LuckyPickerSheetViewController, context: Context) {}
-    }
-
-    @available(iOS 17.0, *)
-    #Preview(
-        "Lucky Picker Sheet",
-        traits: .fixedLayout(width: 375, height: 300)
-    ) {
-        LuckyPickerSheetViewControllerPreview()
-            .ignoresSafeArea()
-    }
+@available(iOS 17.0, *)
+#Preview("No months", traits: .fixedLayout(width: 375, height: 300)) {
+    PreviewCatalog.luckyPicker.make("No months")
+}
 #endif

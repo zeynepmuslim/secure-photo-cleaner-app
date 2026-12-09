@@ -193,6 +193,7 @@ final class MonthReviewViewController: UIViewController {
     let statsPill: ReviewStatsPillView = {
         let pill = ReviewStatsPillView()
         pill.translatesAutoresizingMaskIntoConstraints = false
+        pill.accessibilityIdentifier = "monthReview.statsPill"
         return pill
     }()
     // Inner display: the stats as a capsule (see +Landscape, Stats Pill)

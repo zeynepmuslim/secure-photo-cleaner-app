@@ -326,6 +326,7 @@ final class MonthFilterCardsViewController: UIViewController {
     private func setupUI() {
         configureCards()
         continueButton.addTarget(self, action: #selector(allPhotosCardTapped), for: .touchUpInside)
+        continueButton.accessibilityIdentifier = "monthHub.continue"
 
         embeddedTitleLabel.text = monthTitle
         embeddedInfoButton.isHidden = true
@@ -618,6 +619,7 @@ final class MonthFilterCardsViewController: UIViewController {
                 tintColor: filter.cardTint(mediaType: mediaType),
                 style: filter == .allContent ? .row : .tile)
             card.addTarget(self, action: #selector(filterCardTapped(_:)), for: .touchUpInside)
+            card.accessibilityIdentifier = "filterCard.\(filter.rawValue)"
         }
     }
 
@@ -828,23 +830,14 @@ final class MonthFilterCardsViewController: UIViewController {
                     self.updateStats()
                 }
             } else {
-                // Library smaller but not empty
-                let newTotal = currentCount
-                let newReviewed = min(storedProgress.reviewedCount, newTotal)
-                let newDeleted = min(storedProgress.deletedCount, newReviewed)
-                let newKept = min(storedProgress.keptCount, max(0, newReviewed - newDeleted))
-                let newStored = min(storedProgress.storedCount, max(0, newReviewed - newDeleted - newKept))
-                let newCurrentIndex = min(storedProgress.currentIndex, newTotal)
-                ReviewProgressStore.shared.saveProgress(
-                    forMonthKey: self.monthKey,
-                    mediaType: self.mediaType,
-                    currentIndex: newCurrentIndex,
-                    reviewedCount: newReviewed,
-                    deletedCount: newDeleted,
-                    keptCount: newKept,
-                    storedCount: newStored,
-                    originalTotalCount: newTotal
-                )
+                // Library smaller (or emptied before the review finished): clamp the counters
+                let record = ReviewCounts(
+                    currentIndex: storedProgress.currentIndex, reviewed: storedProgress.reviewedCount,
+                    deleted: storedProgress.deletedCount, kept: storedProgress.keptCount,
+                    stored: storedProgress.storedCount, total: storedTotal)
+                ReviewProgressStore.shared.save(
+                    ReviewProgressMath.clamped(record, toTotal: currentCount),
+                    forMonthKey: self.monthKey, mediaType: self.mediaType)
                 await MainActor.run {
                     self.updateStats()
                 }
@@ -975,40 +968,21 @@ final class MonthFilterCardsViewController: UIViewController {
     /// skips them): a missing total is filled in, a grown year reopens its finished filters, and a
     /// shrunk year clamps its counts. Runs on main once the year's assets are preloaded.
     private func resyncYearTotal(liveCount: Int) {
-        guard liveCount > 0 else { return }
-        let stored = ReviewProgressStore.shared.getProgress(forMonthKey: monthKey, mediaType: mediaType)
-        guard liveCount != stored.originalTotalCount else { return }
-
-        if stored.originalTotalCount == 0 || liveCount > stored.originalTotalCount {
-            ReviewProgressStore.shared.saveProgress(
-                forMonthKey: monthKey, mediaType: mediaType,
-                currentIndex: stored.currentIndex,
-                reviewedCount: stored.reviewedCount,
-                deletedCount: stored.deletedCount,
-                keptCount: stored.keptCount,
-                storedCount: stored.storedCount,
-                originalTotalCount: liveCount
-            )
-            if stored.originalTotalCount > 0 {
+        let store = ReviewProgressStore.shared
+        let stored = store.counts(forMonthKey: monthKey, mediaType: mediaType)
+        switch ReviewProgressMath.resync(stored, liveCount: liveCount) {
+        case .unchanged:
+            return
+        case .grew(let record, let clearsFinishedFilters):
+            store.save(record, forMonthKey: monthKey, mediaType: mediaType)
+            if clearsFinishedFilters {
                 MonthFilterStatusStore.shared.clearAllFinishedFilters(monthKey: monthKey)
             }
-        } else {
-            let newReviewed = min(stored.reviewedCount, liveCount)
-            let newDeleted = min(stored.deletedCount, newReviewed)
-            let newKept = min(stored.keptCount, max(0, newReviewed - newDeleted))
-            let newStored = min(stored.storedCount, max(0, newReviewed - newDeleted - newKept))
-            ReviewProgressStore.shared.saveProgress(
-                forMonthKey: monthKey, mediaType: mediaType,
-                currentIndex: min(stored.currentIndex, liveCount),
-                reviewedCount: newReviewed,
-                deletedCount: newDeleted,
-                keptCount: newKept,
-                storedCount: newStored,
-                originalTotalCount: liveCount
-            )
+        case .shrank(let record):
+            store.save(record, forMonthKey: monthKey, mediaType: mediaType)
         }
         #if DEBUG
-        print("[MonthFilterCards] resynced \(monthKey) total \(stored.originalTotalCount) → \(liveCount)")
+        print("[MonthFilterCards] resynced \(monthKey) total \(stored.total) → \(liveCount)")
         #endif
     }
 

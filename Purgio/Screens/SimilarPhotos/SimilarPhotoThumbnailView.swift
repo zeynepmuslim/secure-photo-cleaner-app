@@ -202,34 +202,23 @@ final class SimilarPhotoThumbnailView: UIView {
 // MARK: - Preview
 
 #if DEBUG
-    import SwiftUI
+@available(iOS 17.0, *)
+#Preview("Keep", traits: .fixedLayout(width: 104, height: 104)) {
+    PreviewCatalog.similarPhotoThumbnailView.make("Keep")
+}
 
-    private struct SimilarPhotoThumbnailPreview: UIViewRepresentable {
-        let state: SimilarPhotoState?
+@available(iOS 17.0, *)
+#Preview("Delete", traits: .fixedLayout(width: 104, height: 104)) {
+    PreviewCatalog.similarPhotoThumbnailView.make("Delete")
+}
 
-        func makeUIView(context: Context) -> SimilarPhotoThumbnailView {
-            let view = SimilarPhotoThumbnailView()
-            let size = CGSize(width: 120, height: 120)
-            view.image = UIGraphicsImageRenderer(size: size).image { ctx in
-                UIColor.systemTeal.setFill()
-                ctx.fill(CGRect(origin: .zero, size: size))
-            }
-            view.applyState(state)
-            return view
-        }
+@available(iOS 17.0, *)
+#Preview("Store", traits: .fixedLayout(width: 104, height: 104)) {
+    PreviewCatalog.similarPhotoThumbnailView.make("Store")
+}
 
-        func updateUIView(_ uiView: SimilarPhotoThumbnailView, context: Context) {}
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("States") {
-        HStack(spacing: 12) {
-            SimilarPhotoThumbnailPreview(state: .keep).frame(width: 72, height: 72)
-            SimilarPhotoThumbnailPreview(state: .delete).frame(width: 72, height: 72)
-            SimilarPhotoThumbnailPreview(state: .store).frame(width: 72, height: 72)
-            SimilarPhotoThumbnailPreview(state: nil).frame(width: 72, height: 72)
-        }
-        .padding()
-        .background(Color(.systemGroupedBackground))
-    }
+@available(iOS 17.0, *)
+#Preview("Unmarked", traits: .fixedLayout(width: 104, height: 104)) {
+    PreviewCatalog.similarPhotoThumbnailView.make("Unmarked")
+}
 #endif

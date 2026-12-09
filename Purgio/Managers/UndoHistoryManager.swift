@@ -32,15 +32,10 @@ final class UndoHistoryManager {
     }
 
     private let fileManager = FileManager.default
-    private let historyFileName = "undoHistory.json"
+    private static let historyFileName = "undoHistory.json"
     private var saveWorkItem: DispatchWorkItem?
 
-    private var historyFileURL: URL? {
-        guard let documentsDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first else {
-            return nil
-        }
-        return documentsDirectory.appendingPathComponent(historyFileName)
-    }
+    private let historyFileURL: URL
 
     var canUndo: Bool {
         guard let key = currentSessionKey else { return false }
@@ -52,7 +47,14 @@ final class UndoHistoryManager {
         return queue.sync { _sessionActions(for: key).count }
     }
 
-    private init() {
+    /// The history file stays at the Documents root (`Documents/undoHistory.json`), not in `Documents/Purgio/`.
+    private convenience init() {
+        self.init(directory: StoragePaths.documents)
+    }
+
+    /// Test seam: a manager backed by `directory/undoHistory.json`. Production uses `.shared`.
+    init(directory: URL) {
+        historyFileURL = directory.appendingPathComponent(Self.historyFileName)
         _currentSessionId = UUID()
         loadFromDisk()
     }
@@ -249,8 +251,19 @@ final class UndoHistoryManager {
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 1.0, execute: workItem)
     }
 
+    #if DEBUG
+    /// Tests only: writes the history now instead of after the debounce.
+    func flush() {
+        queue.sync(flags: .barrier) {
+            saveWorkItem?.cancel()
+            saveWorkItem = nil
+        }
+        performSave()
+    }
+    #endif
+
     private func performSave() {
-        guard let fileURL = historyFileURL else { return }
+        let fileURL = historyFileURL
 
         let snapshot = queue.sync { self.sessionActions }
 
@@ -263,9 +276,8 @@ final class UndoHistoryManager {
     }
 
     private func loadFromDisk() {
-        guard let fileURL = historyFileURL,
-            fileManager.fileExists(atPath: fileURL.path)
-        else {
+        let fileURL = historyFileURL
+        guard fileManager.fileExists(atPath: fileURL.path) else {
             #if DEBUG
                 logger.debug("No history file found")
             #endif
@@ -296,10 +308,11 @@ final class UndoHistoryManager {
         queue.async(flags: .barrier) {
             guard self.sessionActions.count > maxSessions else { return }
 
+            // Oldest first by each session's latest action; an empty session has nothing to undo,
+            // so it counts as the oldest and goes first.
             let sorted = self.sessionActions
-                .compactMap { key, actions -> (String, Date)? in
-                    guard let latest = actions.map(\.timestamp).max() else { return nil }
-                    return (key, latest)
+                .map { key, actions -> (String, Date) in
+                    (key, actions.map(\.timestamp).max() ?? .distantPast)
                 }
                 .sorted { $0.1 < $1.1 }
 

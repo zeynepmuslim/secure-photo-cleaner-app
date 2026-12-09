@@ -11,8 +11,8 @@ import UIKit
 final class DashboardCardManager {
     static let shared = DashboardCardManager()
 
-    private let statsStore = StatsStore.shared
-    private let progressStore = ReviewProgressStore.shared
+    private let statsStore: StatsStore
+    private let progressStore: ReviewProgressStore
     private let photoLibraryService = PhotoLibraryService.shared
     private let storageManager = StorageAnalysisManager.shared
 
@@ -24,14 +24,15 @@ final class DashboardCardManager {
     private(set) var cachedCardContent: DashboardCardContent?
 
     private let hasGeneratedCardKey = "hasGeneratedDashboardCard"
+    private let defaults: UserDefaults
 
     var hasEverGeneratedContent: Bool {
         #if DEBUG
-            let value = UserDefaults.standard.bool(forKey: hasGeneratedCardKey)
+            let value = defaults.bool(forKey: hasGeneratedCardKey)
 //            print("[DashboardCardManager] hasEverGeneratedContent: \(value)")
             return value
         #else
-            return UserDefaults.standard.bool(forKey: hasGeneratedCardKey)
+            return defaults.bool(forKey: hasGeneratedCardKey)
         #endif
     }
 
@@ -39,11 +40,63 @@ final class DashboardCardManager {
     private var lastActionIndex: Int?
     private var lastAnalyticsIndex: Int?
 
-    private let motivationCardWeight: Int = 60
-    private let resumeCardWeight: Int = 25
-    private let analyticsCardWeight: Int = 25
+    private convenience init() {
+        self.init(defaults: .standard)
+    }
 
-    private init() {}
+    /// Test seam: a manager whose dashboard flag lives in `defaults`, reading the given stores.
+    /// Production uses `.shared`.
+    init(defaults: UserDefaults,
+         statsStore: StatsStore = .shared,
+         progressStore: ReviewProgressStore = .shared) {
+        self.defaults = defaults
+        self.statsStore = statsStore
+        self.progressStore = progressStore
+    }
+
+    // MARK: - Card pick
+
+    /// The kinds of smart card, and how often each comes up against the others offered.
+    enum CardKind: Equatable {
+        case motivation
+        case resume
+        case analytics
+
+        var weight: Int {
+            switch self {
+            case .motivation: return 60
+            case .resume: return 25
+            case .analytics: return 25
+            }
+        }
+    }
+
+    /// A weighted pick among the kinds on offer: motivation always, resume while a month is in
+    /// progress, analytics once anything has been reviewed.
+    static func pickCardKind<G: RandomNumberGenerator>(hasResume: Bool, hasActivity: Bool,
+                                                       using generator: inout G) -> CardKind {
+        var options: [CardKind] = [.motivation]
+        if hasResume { options.append(.resume) }
+        if hasActivity { options.append(.analytics) }
+
+        let totalWeight = options.reduce(0) { $0 + $1.weight }
+        let randomValue = Int.random(in: 0 ..< totalWeight, using: &generator)
+        var cumulative = 0
+        for option in options {
+            cumulative += option.weight
+            if randomValue < cumulative { return option }
+        }
+        return .motivation
+    }
+
+    static let minDeletedCountForAnalytics = 20
+    static let minSavedBytesForAnalytics: Int64 = 50 * 1_048_576
+
+    /// The analytics card shows its numbers only after 20 deletions or 50 MB saved; before that
+    /// it gives way to a motivation card.
+    static func qualifiesForAnalytics(_ data: AnalyticsData) -> Bool {
+        data.totalDeleted >= minDeletedCountForAnalytics || data.totalSavedBytes >= minSavedBytesForAnalytics
+    }
 
     struct GalleryContext {
         let oldestYear: String?
@@ -196,54 +249,27 @@ final class DashboardCardManager {
         let hasInProgress = !getInProgressMonths().isEmpty
         let hasActivity = analytics.totalReviewed > 0
 
-        enum CardType {
-            case motivation
-            case resume(DashboardCardContent)
-            case analytics
-        }
-
-        var options: [(weight: Int, type: CardType)] = []
-
-        options.append((weight: motivationCardWeight, type: .motivation))
-
-        if hasInProgress, let resumeCard = generateResumeCard() {
-            options.append((weight: resumeCardWeight, type: .resume(resumeCard)))
-        }
-
-        if hasActivity {
-            options.append((weight: analyticsCardWeight, type: .analytics))
-        }
-
-        let totalWeight = options.reduce(0) { $0 + $1.weight }
-        let randomValue = Int.random(in: 0 ..< totalWeight)
-
-        var selectedType: CardType = .motivation
-        var cumulative = 0
-        for option in options {
-            cumulative += option.weight
-            if randomValue < cumulative {
-                selectedType = option.type
-                break
-            }
-        }
+        let resumeCard = hasInProgress ? generateResumeCard() : nil
+        var generator = SystemRandomNumberGenerator()
+        let kind = Self.pickCardKind(hasResume: resumeCard != nil, hasActivity: hasActivity, using: &generator)
 
         let content: DashboardCardContent
-        switch selectedType {
-        case .motivation:
-            content = await generateMotivationCard()
-        case .resume(let card):
-            content = card
+        switch kind {
+        case .resume:
+            content = resumeCard ?? .defaultContent
         case .analytics:
             content = await generateAnalyticsCard()
+        case .motivation:
+            content = await generateMotivationCard()
         }
 
         cachedCardContent = content
 
-        if !UserDefaults.standard.bool(forKey: hasGeneratedCardKey) {
+        if !defaults.bool(forKey: hasGeneratedCardKey) {
             #if DEBUG
                 print("[DashboardCardManager] Setting hasGeneratedCardKey to true")
             #endif
-            UserDefaults.standard.set(true, forKey: hasGeneratedCardKey)
+            defaults.set(true, forKey: hasGeneratedCardKey)
         }
 
         return content
@@ -265,9 +291,6 @@ final class DashboardCardManager {
     func generateAnalyticsCard() async -> DashboardCardContent {
         let data = getAnalyticsData()
         let context = await getGalleryContext()
-        let minDeletedCountForAnalytics = 20
-        let minSavedBytesForAnalytics: Int64 = 50 * 1_048_576
-
         if data.totalReviewed == 0 {
             return DashboardCardContent.analytics(
                 title: NSLocalizedString("dashboard.yourImpact", comment: "Your impact card title"),
@@ -276,7 +299,7 @@ final class DashboardCardManager {
             )
         }
 
-        if data.totalDeleted < minDeletedCountForAnalytics && data.totalSavedBytes < minSavedBytesForAnalytics {
+        if !Self.qualifiesForAnalytics(data) {
             return await generateMotivationCard()
         }
 

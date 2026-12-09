@@ -16,10 +16,7 @@ actor EyeBlinkDetector {
 
     private let context = CIContext(options: [CIContextOption.useSoftwareRenderer: false])
     nonisolated private let storageQueue = DispatchQueue(label: "com.galary.EyeBlinkDetector.storage")
-    nonisolated private let fileURL: URL = {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return docs.appendingPathComponent("Purgio/eyeBlinkCache.json")
-    }()
+    nonisolated private let fileURL: URL
 
     private static let maxCacheSize = 5000
     private var resultsCache: [String: Bool] = [:]
@@ -27,16 +24,29 @@ actor EyeBlinkDetector {
 
     private var persistTask: Task<Void, Never>?
 
-    init() {
+    /// One cached result. The file is an array of these, oldest first, so eviction order survives a
+    /// relaunch; older builds wrote a `[id: isClosed]` dictionary, which is still read (its order is lost).
+    private struct CacheEntry: Codable {
+        let id: String
+        let isClosed: Bool
+    }
+
+    /// `cacheDirectory` is a test seam: production uses `.shared`, whose cache is `Documents/Purgio/eyeBlinkCache.json`.
+    init(cacheDirectory: URL = StoragePaths.purgio) {
+        fileURL = cacheDirectory.appendingPathComponent("eyeBlinkCache.json")
         try? FileManager.default.createDirectory(
             at: fileURL.deletingLastPathComponent(),
             withIntermediateDirectories: true)
 
-        if let fileData = try? Data(contentsOf: fileURL),
-            let decoded = try? JSONDecoder().decode([String: Bool].self, from: fileData)
-        {
-            resultsCache = decoded
-            cacheInsertionOrder = Array(decoded.keys)
+        guard let fileData = try? Data(contentsOf: fileURL) else { return }
+        if let entries = try? JSONDecoder().decode([CacheEntry].self, from: fileData) {
+            for entry in entries where resultsCache[entry.id] == nil {
+                cacheInsertionOrder.append(entry.id)
+                resultsCache[entry.id] = entry.isClosed
+            }
+        } else if let legacy = try? JSONDecoder().decode([String: Bool].self, from: fileData) {
+            resultsCache = legacy
+            cacheInsertionOrder = legacy.keys.sorted()
         }
     }
 
@@ -73,7 +83,7 @@ actor EyeBlinkDetector {
 
     func flushCache() {
         persistTask?.cancel()
-        persistToDisk(snapshot: resultsCache)
+        persistToDisk(snapshot: orderedSnapshot())
     }
 
     /// Remove cache entries for assets that no longer exist in the photo library
@@ -166,11 +176,12 @@ actor EyeBlinkDetector {
         }
     }
 
-    private func getCachedResult(for id: String) -> Bool? {
+    // Internal (not private) so the cache can be tested without Vision.
+    func getCachedResult(for id: String) -> Bool? {
         return resultsCache[id]
     }
 
-    private func cacheResult(for id: String, isClosed: Bool) {
+    func cacheResult(for id: String, isClosed: Bool) {
         if resultsCache[id] == nil {
             cacheInsertionOrder.append(id)
             if resultsCache.count >= Self.maxCacheSize {
@@ -188,7 +199,7 @@ actor EyeBlinkDetector {
 
     private func schedulePersist() {
         persistTask?.cancel()
-        let snapshot = resultsCache
+        let snapshot = orderedSnapshot()
         persistTask = Task {
             try? await Task.sleep(nanoseconds: 2_000_000_000) // debounce for 2 seconds
             guard !Task.isCancelled else { return }
@@ -196,12 +207,36 @@ actor EyeBlinkDetector {
         }
     }
 
-    nonisolated private func persistToDisk(snapshot: [String: Bool]) {
+    #if DEBUG
+    /// Tests only: writes the cache now instead of after the debounce.
+    func flush() {
+        persistTask?.cancel()
+        persistTask = nil
+        let snapshot = orderedSnapshot()
+        let url = fileURL
+        storageQueue.sync {
+            Self.write(snapshot, to: url)
+        }
+    }
+    #endif
+
+    /// The cache as the file stores it: oldest first.
+    private func orderedSnapshot() -> [CacheEntry] {
+        cacheInsertionOrder.compactMap { id in
+            resultsCache[id].map { CacheEntry(id: id, isClosed: $0) }
+        }
+    }
+
+    nonisolated private static func write(_ snapshot: [CacheEntry], to url: URL) {
+        if let data = try? JSONEncoder().encode(snapshot) {
+            try? data.write(to: url, options: [.atomic])
+        }
+    }
+
+    nonisolated private func persistToDisk(snapshot: [CacheEntry]) {
         let url = fileURL
         storageQueue.async {
-            if let data = try? JSONEncoder().encode(snapshot) {
-                try? data.write(to: url, options: [.atomic])
-            }
+            Self.write(snapshot, to: url)
         }
     }
 }

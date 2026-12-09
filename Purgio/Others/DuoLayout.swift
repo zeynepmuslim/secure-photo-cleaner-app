@@ -29,7 +29,12 @@ enum DuoLayout {
     /// Same check Home uses: the tab bar is taller than wide.
     static func isVerticalRail(_ tabBarController: UITabBarController?) -> Bool {
         guard let tabBar = tabBarController?.tabBar else { return false }
-        return tabBar.bounds.height > tabBar.bounds.width
+        return isVerticalRail(tabBarSize: tabBar.bounds.size)
+    }
+
+    /// The rail check on a tab bar's size alone.
+    static func isVerticalRail(tabBarSize: CGSize) -> Bool {
+        tabBarSize.height > tabBarSize.width
     }
 
     /// Either iPhone Duo display, read from the window's traits and safe area, never its size:
@@ -37,11 +42,17 @@ enum DuoLayout {
     /// - cover display: compact width with a horizontal safe area (the camera strip down one side).
     static func isDuoDisplay(_ window: UIWindow?) -> Bool {
         guard let window = window else { return false }
-        switch window.traitCollection.horizontalSizeClass {
+        return isDuoDisplay(
+            horizontalSizeClass: window.traitCollection.horizontalSizeClass, safeAreaInsets: window.safeAreaInsets)
+    }
+
+    /// `isDuoDisplay` on a window's size class and safe area.
+    static func isDuoDisplay(horizontalSizeClass: UIUserInterfaceSizeClass, safeAreaInsets: UIEdgeInsets) -> Bool {
+        switch horizontalSizeClass {
         case .regular:
             return true
         case .compact:
-            return window.safeAreaInsets.left > 0 || window.safeAreaInsets.right > 0
+            return safeAreaInsets.left > 0 || safeAreaInsets.right > 0
         default:
             return false
         }
@@ -55,8 +66,12 @@ enum DuoLayout {
     /// the app's outer edge, so in Split View on the left half it's on the left.
     static func railSide(_ tabBarController: UITabBarController?, in view: UIView) -> RailSide? {
         guard isVerticalRail(tabBarController), let tabBar = tabBarController?.tabBar else { return nil }
-        let railFrame = tabBar.convert(tabBar.bounds, to: view)
-        return railFrame.midX < view.bounds.midX ? .left : .right
+        return railSide(railFrame: tabBar.convert(tabBar.bounds, to: view), in: view.bounds)
+    }
+
+    /// The rail's physical side from its frame in a view with `bounds`.
+    static func railSide(railFrame: CGRect, in bounds: CGRect) -> RailSide {
+        railFrame.midX < bounds.midX ? .left : .right
     }
 
     enum RailEdge {
@@ -66,8 +81,12 @@ enum DuoLayout {
     /// `railSide` as a layout edge of `view`, for leading/trailing constraints.
     static func railEdge(_ tabBarController: UITabBarController?, in view: UIView) -> RailEdge? {
         guard let side = railSide(tabBarController, in: view) else { return nil }
-        let isLeftToRight = view.effectiveUserInterfaceLayoutDirection == .leftToRight
-        return (side == .left) == isLeftToRight ? .leading : .trailing
+        return railEdge(side: side, layoutDirection: view.effectiveUserInterfaceLayoutDirection)
+    }
+
+    /// A physical rail side as a layout edge in `layoutDirection`.
+    static func railEdge(side: RailSide, layoutDirection: UIUserInterfaceLayoutDirection) -> RailEdge {
+        (side == .left) == (layoutDirection == .leftToRight) ? .leading : .trailing
     }
 }
 

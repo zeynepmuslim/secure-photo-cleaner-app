@@ -97,6 +97,29 @@ final class HomeViewController: UIViewController {
     private let storageManager = StorageAnalysisManager.shared
     private let cardManager = DashboardCardManager.shared
 
+    #if DEBUG
+    /// What a preview shows instead of the managers' and PhotoKit's data
+    struct PreviewContent {
+        var storage: StorageAnalysisState
+        var dashboard: DashboardCardContent
+        var resumeItems: [HomeResumeItem]
+    }
+
+    private var previewContent: PreviewContent?
+
+    /// Previews only: Home with fixed content, no startup flow (onboarding, permission), no PhotoKit, no scan
+    convenience init(preview: PreviewContent) {
+        self.init(nibName: nil, bundle: nil)
+        previewContent = preview
+    }
+
+    /// A preview's Home: it loads nothing and presents nothing
+    var isPreview: Bool { previewContent != nil }
+
+    /// The rows a preview shows in place of the loaded ones
+    var previewResumeItems: [HomeResumeItem] { previewContent?.resumeItems ?? [] }
+    #endif
+
     private var totalPhotosCount: Int = 0
     private var isFirstLaunch: Bool = false
     private var hasNavigatedAway: Bool = false   // to prevent show direct response from async
@@ -156,6 +179,9 @@ final class HomeViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        #if DEBUG
+        if isPreview { return }
+        #endif
         guard !hasRunStartupFlow else { return }
         hasRunStartupFlow = true
         runStartupFlow()
@@ -277,6 +303,9 @@ final class HomeViewController: UIViewController {
         }
 
         storageAnalysisView.onRefreshTapped = { [weak self] in
+            #if DEBUG
+            if self?.isPreview == true { return }
+            #endif
             self?.storageManager.startAnalysis()
         }
 
@@ -289,7 +318,10 @@ final class HomeViewController: UIViewController {
 
 
         isFirstLaunch = !cardManager.hasEverGeneratedContent
-        let initialContent = cardManager.getCachedOrDefaultContent()
+        var initialContent = cardManager.getCachedOrDefaultContent()
+        #if DEBUG
+        if let previewContent { initialContent = previewContent.dashboard }
+        #endif
         dashboardCard.configure(with: initialContent) { [weak self] action in
             self?.handleCardAction(action)
         }
@@ -466,6 +498,14 @@ final class HomeViewController: UIViewController {
     }
 
     private func updateStorageAnalysisView() {
+        #if DEBUG
+        if let previewContent {
+            // Nothing saved: the card would otherwise read the simulator's real `StatsStore.shared`
+            storageAnalysisView.setDebugSavedBytesOverride(0)
+            storageAnalysisView.update(with: previewContent.storage)
+            return
+        }
+        #endif
         storageAnalysisView.update(with: storageManager.currentState)
     }
 
@@ -508,6 +548,9 @@ final class HomeViewController: UIViewController {
     }
 
     private func refreshDashboardCard() {
+        #if DEBUG
+        if isPreview { return }
+        #endif
         if photoLibraryService.authorizationStatus() == .notDetermined {
             return
         }
@@ -530,6 +573,12 @@ final class HomeViewController: UIViewController {
 
     // MARK: - Data Loading
     private func loadData() {
+        #if DEBUG
+        if isPreview {
+            loadResumeItems()
+            return
+        }
+        #endif
         if photoLibraryService.authorizationStatus() == .notDetermined {
             return
         }
@@ -695,7 +744,19 @@ extension HomeViewController: UIGestureRecognizerDelegate {   // tp prevent over
     }
 }
 
+#if DEBUG
 @available(iOS 17.0, *)
-#Preview {
-    HomeViewController()
+#Preview("Fresh") {
+    PreviewCatalog.home.make("Fresh")
 }
+
+@available(iOS 17.0, *)
+#Preview("In progress") {
+    PreviewCatalog.home.make("In progress")
+}
+
+@available(iOS 17.0, *)
+#Preview("Scanning") {
+    PreviewCatalog.home.make("Scanning")
+}
+#endif

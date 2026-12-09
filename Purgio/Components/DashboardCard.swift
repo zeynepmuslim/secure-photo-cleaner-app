@@ -427,64 +427,25 @@ class DashboardCard: UIView {
 }
 
 // MARK: - Previews
+
 #if DEBUG
-    import SwiftUI
+@available(iOS 17.0, *)
+#Preview("Motivation", traits: .fixedLayout(width: 394, height: 222)) {
+    PreviewCatalog.dashboardCard.make("Motivation")
+}
 
-    @available(iOS 17.0, *)
-    private struct DashboardCardPreview: UIViewRepresentable {
-        let configure: (DashboardCard) -> Void
+@available(iOS 17.0, *)
+#Preview("Analytics", traits: .fixedLayout(width: 394, height: 222)) {
+    PreviewCatalog.dashboardCard.make("Analytics")
+}
 
-        func makeUIView(context: Context) -> DashboardCard {
-            let view = DashboardCard()
-            configure(view)
-            return view
-        }
+@available(iOS 17.0, *)
+#Preview("Resume", traits: .fixedLayout(width: 394, height: 222)) {
+    PreviewCatalog.dashboardCard.make("Resume")
+}
 
-        func updateUIView(_ uiView: DashboardCard, context: Context) {
-            configure(uiView)
-        }
-
-        func sizeThatFits(_ proposal: ProposedViewSize, uiView: DashboardCard, context: Context) -> CGSize? {
-            return CGSize(width: proposal.width ?? 360, height: 190)
-        }
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("Motivation Card", traits: .sizeThatFitsLayout) {
-        DashboardCardPreview { view in
-            let content = DashboardCardContent.motivation(
-                title: NSLocalizedString("motivation.newMemories", comment: ""),
-                subtitle: NSLocalizedString("suggestion.oldestFiles", comment: ""),
-                action: .viewOldestYear(year: "2017")
-            )
-            view.configure(with: content) { _ in }
-        }
-        .padding()
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("Analytics Card", traits: .sizeThatFitsLayout) {
-        DashboardCardPreview { view in
-            let content = DashboardCardContent.analytics(
-                title: NSLocalizedString("dashboard.yourImpact", comment: ""),
-                subtitle: NSLocalizedString("analytics.itemsCleaned", comment: "")
-            )
-            view.configure(with: content) { _ in }
-        }
-        .padding()
-    }
-
-    @available(iOS 17.0, *)
-    #Preview("Resume Card", traits: .sizeThatFitsLayout) {
-        DashboardCardPreview { view in
-            let content = DashboardCardContent.motivation(
-                title: NSLocalizedString("dashboard.continueWhereLeftOff", comment: ""),
-                subtitle: NSLocalizedString("dashboard.continueMonth", comment: ""),
-                action: .resumeMonth(monthKey: "2024-10", mediaType: .image)
-            )
-            view.configure(with: content) { _ in }
-        }
-        .padding()
-    }
-
+@available(iOS 17.0, *)
+#Preview("Compact", traits: .fixedLayout(width: 367, height: 222)) {
+    PreviewCatalog.dashboardCard.make("Compact")
+}
 #endif

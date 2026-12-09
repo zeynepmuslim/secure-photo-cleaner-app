@@ -218,12 +218,20 @@ final class ReviewCapsuleView: UIView {
     /// Proportional heights with every non-zero segment raised to the minimum; the extra comes
     /// from the largest segment, so the segments and their gaps still add up to `barHeight`.
     private func segmentHeights(barHeight: CGFloat) -> [CGFloat] {
+        Self.segmentHeights(
+            values: segmentValues, barHeight: barHeight, gap: segmentGap,
+            minimumHeight: Layout.minimumSegmentHeight * sizeScale)
+    }
+
+    /// The height math on its own: `values` bottom-up, `gap` between visible segments, and
+    /// `minimumHeight` for every non-zero one.
+    static func segmentHeights(values segmentValues: [CGFloat], barHeight: CGFloat, gap segmentGap: CGFloat,
+                               minimumHeight: CGFloat) -> [CGFloat] {
         let sum = segmentValues.reduce(0, +)
         let visibleCount = segmentValues.filter { $0 > 0 }.count
         guard sum > 0, visibleCount > 0 else { return segmentValues.map { _ in 0 } }
 
         let available = max(0, barHeight - segmentGap * CGFloat(visibleCount - 1))
-        let minimumHeight = Layout.minimumSegmentHeight * sizeScale
         var heights = segmentValues.map { available * $0 / sum }
         guard let largestIndex = heights.indices.max(by: { heights[$0] < heights[$1] }) else { return heights }
 

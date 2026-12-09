@@ -147,6 +147,7 @@ final class StoreTutorialSheetViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
+        view.accessibilityIdentifier = "storeTutorialSheet"
         configureSheet()
         setupInitialAlbums()
         setupUI()

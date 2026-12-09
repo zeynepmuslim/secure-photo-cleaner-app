@@ -10,8 +10,9 @@ import UIKit
 /// The filter loading screen's capsule: it fills from the bottom while a filter checks a month.
 /// Finds (blue) sit at the bottom, the other checked items (ink) above them, and what's left
 /// is a gray track. Before the first result it is a dashed outline (not started).
-/// It follows `ReviewCapsuleView`'s rules: radius width / 2, gaps of about width / 12 and a
-/// non-zero segment at least 3pt tall. No red or yellow: nothing is decided here.
+/// It follows `ReviewCapsuleView`'s rules: radius width / 2, gaps of about width / 12, and its
+/// segment heights (`ReviewCapsuleView.segmentHeights`, 3pt minimum), so a few checked items keep
+/// their true share. No red or yellow: nothing is decided here.
 final class ScanCapsuleView: UIView {
 
     private enum Layout {
@@ -184,26 +185,12 @@ final class ScanCapsuleView: UIView {
         }
     }
 
-    /// Proportional heights with every non-zero segment raised to the minimum; the extra comes
-    /// from the largest segment, so the segments and their gaps still add up to `barHeight`.
+    /// `ReviewCapsuleView`'s rule: while something is left, the checked part keeps its true share
+    /// and its minimums come out of it, never out of the track
     private func segmentHeights(barHeight: CGFloat) -> [CGFloat] {
-        let sum = segmentValues.reduce(0, +)
-        let visibleCount = segmentValues.filter { $0 > 0 }.count
-        guard sum > 0, visibleCount > 0 else { return segmentValues.map { _ in 0 } }
-
-        let available = max(0, barHeight - segmentGap * CGFloat(visibleCount - 1))
-        var heights = segmentValues.map { available * $0 / sum }
-        guard let largestIndex = heights.indices.max(by: { heights[$0] < heights[$1] }) else { return heights }
-
-        var deficit: CGFloat = 0
-        for index in heights.indices where index != largestIndex {
-            if segmentValues[index] > 0 && heights[index] < Layout.minimumSegmentHeight {
-                deficit += Layout.minimumSegmentHeight - heights[index]
-                heights[index] = Layout.minimumSegmentHeight
-            }
-        }
-        heights[largestIndex] = max(0, heights[largestIndex] - deficit)
-        return heights
+        ReviewCapsuleView.segmentHeights(
+            values: segmentValues, barHeight: barHeight, gap: segmentGap,
+            minimumHeight: Layout.minimumSegmentHeight)
     }
 
     // MARK: - Colors

@@ -40,6 +40,10 @@ For adding a new language or updating existing translations, see the [Purgio Dev
 
 Swift, UIKit, SwiftUI, PhotoKit, Vision, Core Image, StoreKit 2.
 
+## Testing
+
+Unit, snapshot and UI tests all run on the iOS Simulator, offline. For the commands and how to read the results, see [Running the Tests](Docs/Running-Tests.md).
+
 ## Feedback
 
 Feedback genuinely shapes this app. Bug reports, feature ideas, edge cases on older devices, translation suggestions, and general thoughts are all welcome and read carefully. Reach out from [here](mailto:zeynep.muslim@icloud.com).

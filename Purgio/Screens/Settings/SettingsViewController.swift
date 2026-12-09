@@ -735,6 +735,10 @@ final class SettingsViewController: UIViewController {
             #endif
             self?.storageManager.startAnalysis()
         }
+        #if DEBUG
+        // Nothing saved: the card would otherwise read the simulator's real `StatsStore.shared`
+        if previewStorageState != nil { storageAnalysisView.setDebugSavedBytesOverride(0) }
+        #endif
         storageAnalysisView.update(with: storageState)
 
         photoSectionLabel.text = Strings.photoManagement

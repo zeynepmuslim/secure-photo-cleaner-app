@@ -282,7 +282,8 @@ extension PreviewCatalog {
         _ state: StorageAnalysisState, savedBytes: Int64? = nil, progress: Int? = nil
     ) -> UIView {
         let view = StorageAnalysisLiteView()
-        if let savedBytes { view.setDebugSavedBytesOverride(savedBytes) }
+        // Always an override: without one the card reads `StatsStore.shared`, the simulator's real data
+        view.setDebugSavedBytesOverride(savedBytes ?? 0)
         view.update(with: state)
         if let progress { view.setDebugProgress(phase: "photos", progress: progress) }
         return PreviewSamples.onBackground(view)
@@ -313,7 +314,8 @@ extension PreviewCatalog {
     @MainActor
     private static func storageCard(_ state: StorageAnalysisState, savedBytes: Int64? = nil) -> UIView {
         let view = StorageAnalysisView()
-        if let savedBytes { view.setDebugSavedBytesOverride(savedBytes) }
+        // Always an override: without one the card reads `StatsStore.shared`, the simulator's real data
+        view.setDebugSavedBytesOverride(savedBytes ?? 0)
         view.update(with: state)
         return PreviewSamples.pinnedWidth(view)
     }

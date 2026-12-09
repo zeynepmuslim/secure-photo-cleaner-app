@@ -31,7 +31,7 @@ simulator. This plan adds a full test setup, modeled on Photolift (`/Users/zeyne
 | — | `PurgioUITests` (XCUITest) |
 | `AppDelegate.isRunningUnitTests` | Same name, same check (`XCTestConfigurationFilePath`) |
 | `Support/WaitUntil`, `TestClock`, `ObservationRecorder` | `WaitUntil` copied; plus `SeededGenerator`, `TemporaryDirectory`, `TestDefaults`. No Observation here |
-| `Snapshots/SnapshotRenderer`, `CompactImageSnapshotting`, `SnapshotTests`, `__Snapshots__/` | Copied, UIKit only (drop SpriteKit/RealityKit/bubbles) |
+| `Snapshots/SnapshotRenderer`, `CompactImageSnapshotting`, `SnapshotTests` (references in `TestSnapshots/`) | Copied, UIKit only (drop SpriteKit/RealityKit/bubbles) |
 | `PreviewSupport/PreviewCatalog.swift`, Release-excluded | `Purgio/PreviewSupport/`, `#if DEBUG` + `EXCLUDED_SOURCE_FILE_NAMES[config=Release] = */PreviewSupport/*` |
 | `DisplayPostureTests` (pure `resolve`) | `DuoLayoutTests`, `FoldRegionTests` on pure overloads |
 | `.claude/rules/testing.md`, `snapshot-tests.md` | Same files in Purgio's `.claude/rules/` |
@@ -42,7 +42,7 @@ PurgioTests/
   AppTestHostTests.swift
   Support/       WaitUntil, SeededGenerator, TemporaryDirectory, TestDefaults
   Stores/  Managers/  Models/  Review/  Layout/  Localization/
-  Snapshots/     SnapshotRenderer, CompactImageSnapshotting, SnapshotTests, __Snapshots__/
+  Snapshots/     SnapshotRenderer, CompactImageSnapshotting, SnapshotTests (references: TestSnapshots/, git-ignored)
 PurgioUITests/
   Support/       PurgioApp launch helper, screen objects
   Flows/         Onboarding, Swipe, Undo, DeleteBin, MonthHub, Settings, EmptyStates
@@ -58,10 +58,10 @@ Purgio/PreviewSupport/   PreviewCatalog, UIViewController+Preview, sample data
 | S2 | Logic seams + logic tests | S0 (S1 for store-backed logic) | Done | 159 tests / 22 suites green twice on iPhone 17 (27.0); a keep swipe + undo checked in the app. Findings: MonthsList's resync now clamps a shrunk month through `ReviewProgressMath.resyncKnownTotal` (fixed afterwards, with tests). Left alone: reminders pick a new random minute and weekday on every reschedule (needs a product decision) |
 | S3 | Localization tests | S0 | Done | `TranslationsCSVTests`: 12 tests green on iPhone Duo (27.3); full run 177 tests / 23 suites green. The current CSV passes every rule; no app or CSV changes |
 | S4 | Layout tests (Duo geometry) | S0 | Done | 45 tests / 9 suites in `PurgioTests/Layout`; full run 222 tests / 32 suites green twice on iPhone Duo (27.3); app builds and launches normally. Found: CLAUDE.md says `FilterCard .link` follows `halfWidthCard` (167), but the code switches on height (110pt with `allowsTallVariant`); the tests cover the code (doc fix for S8) |
-| S5 | PreviewCatalog | S1 | Not started | |
-| S6 | Snapshot tests | S5 | Not started | |
-| S7 | UI tests + photo seeding | S0 | Not started | |
-| S8 | Docs (rules + CLAUDE.md) | each scope adds its part; S8 finishes | Not started | |
+| S5 | PreviewCatalog | S1 | Done | 21 groups / 80 states; 21 files' `#Preview`s now call the catalog. 230 tests / 34 suites green on iPhone Duo (27.3) and iPhone 18 Pro Max (27.3; the iPhone 18 Pro is listed but won't boot: "Unable to boot deleted device"). Release build has no PreviewSupport source or symbol. Follow-up: PhotoKit-bound screens (MonthReview deck, DeleteBin grid, MonthsList, `SimilarSetCardView`'s photos) need an image-provider closure seam before they join the catalog |
+| S6 | Snapshot tests | S5 | Done | 240 references (78 states × light/dark on iPhone 18 Pro Max (27.3) as PNG; 21 screen states × 2 on the iPhone Duo (27.3) inner display upright and on its cover as JPEG), each display verified passing twice in a row after recording; `Scripts/test.sh` still 230 tests (snapshots skipped). Skipped: both LuckyPicker states (random spin; needs a seeded generator seam). Found and fixed: `PreviewSamples.dashboardAnalytics` / `dashboardResume` showed raw "%d … %@" / "Continue %@" subtitles; they now format with fixed values (43 items, 1.06 GB; October 2024), and their 16 references (DashboardCard Analytics / Resume, Home In progress / Scanning) were re-recorded and verified twice on every display. References now live in `TestSnapshots/` at the repo root (git-ignored, outside every target), so nothing copies them into the test bundle and no exception set is needed |
+| S7 | UI tests + photo seeding | S0 | Done | 12 UI tests / 9 classes green on iPhone 18 Pro Max (27.3; the iPhone 18 Pro won't boot) and iPhone Duo (27.3) cover and inner display (sideways and upright); 230 unit tests still green. Found: after Remove emptied the bin, the floating bin stayed as "Delete All" over the empty state's button (fixed separately in `MainTabBarController`; the Remove test asserts it). `simctl addmedia` doesn't mark the screenshot PNGs as screenshots |
+| S8 | Docs (rules + CLAUDE.md) | each scope adds its part; S8 finishes | Done | `.claude/rules/testing.md` and `snapshot-tests.md` written from the code and every scope's notes (copied in by the manager session: a hook keeps side sessions out of `.claude/`). CLAUDE.md: test inits and who calls them, store-taking view controllers, the catalog `#Preview` shape and `PreviewSupport/` Release exclusion, preview inits, `UITestingLaunchMode`, the bin's identifier and suppression fix (`setWideBinTitle`), the snapshot-testing package exception, and a **Testing** block pointing to the rules files. Layout's `FilterCard .link` text was already right. Found: `SettingsViewController.swift` keeps a top-level `import SwiftUI` (line 9, outside `#if DEBUG`) that nothing uses now. Forbidden-API and localization checks pass; every named path exists |
 
 S1, S3, S4 and S7 can run in parallel once S0 is done (they touch different files). S2 shares store files with S1:
 run it after S1.
@@ -72,7 +72,7 @@ run it after S1.
 **Done when:** `xcodebuild test` runs an empty-but-green `PurgioTests` and `PurgioUITests` on the iPhone 17, and the app
 launches normally outside tests.
 - Targets in `project.pbxproj`: `PurgioTests` (`bundle.unit-test`, `TEST_HOST`/`BUNDLE_LOADER` = Purgio, iOS 18.0,
-  `GENERATE_INFOPLIST_FILE = YES`, `com.zeynepmuslim.purgio.tests`, Swift 5, team `9N5WN36F7P`, `__Snapshots__` excluded)
+  `GENERATE_INFOPLIST_FILE = YES`, `com.zeynepmuslim.purgio.tests`, Swift 5, team `9N5WN36F7P`)
   and `PurgioUITests` (`bundle.ui-testing`, `com.zeynepmuslim.purgio.uitests`). Synced root groups for both folders.
 - `XCRemoteSwiftPackageReference` swift-snapshot-testing `from: 1.19.0`, product `SnapshotTesting` → `PurgioTests` only.
 - `Purgio.xcscheme`: both testables, coverage on, gathered for the app target.
@@ -86,10 +86,8 @@ launches normally outside tests.
 
 **Notes for S8:**
 - Targets: `PurgioTests` (unit-test bundle hosted by Purgio, iOS 18.0, Swift 5, links `SnapshotTesting`) and
-  `PurgioUITests` (`TEST_TARGET_NAME = Purgio`, no package). Both are synced root groups. The
-  `Snapshots/__Snapshots__` exception set was added but Xcode (open on the project) removed it twice, even with the
-  folder present (it only holds `.gitkeep`). **S6 must add it again** once real reference images exist, with Xcode
-  closed, and confirm it survives reopening. `Package.resolved` lives in `Purgio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/`.
+  `PurgioUITests` (`TEST_TARGET_NAME = Purgio`, no package). Both are synced root groups. No
+  exception sets: snapshot references live outside them, in `TestSnapshots/` (see S6). `Package.resolved` lives in `Purgio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/`.
 - Scheme `Purgio`: both testables (not parallelized), coverage on, gathered for the app target only.
 - `AppDelegate.isRunningUnitTests` (`XCTestConfigurationFilePath`): `didFinishLaunching` only runs the `-uiTesting` prep
   and `ThemeManager.configureNavigationBarAppearance()`; `SceneDelegate` makes no window, splash, reminder sync or
@@ -242,13 +240,89 @@ frames.
   Settings. Migrate their inline `#Preview`s to `PreviewCatalog.<group>.make("<state>")`.
 - PhotoKit-bound screens (deck, DeleteBin grid, MonthsList) listed as a follow-up, needing an image-provider closure.
 
+**Notes for S8:**
+- `Purgio/PreviewSupport/` (every file `#if DEBUG`; Release-excluded by `EXCLUDED_SOURCE_FILE_NAMES = "*/PreviewSupport/*"`
+  on the Purgio target's Release config only):
+  - `PreviewCatalog.swift`: Photolift's shapes in Swift 5 (`ScreenPreview(name, make)`, `ViewPreview(name, size, make)`,
+    `ScreenPreviewGroup` / `ViewPreviewGroup` with `make(_:)`, `preconditionFailure` for an unknown state) and
+    `PreviewCatalog.screens` / `.views`, the lists S6 loops over.
+  - `PreviewCatalog+Views.swift` / `+Screens.swift`: the groups. View sizes follow a 402pt iPhone (362pt cards with
+    16pt of background around them); screens fill the device.
+  - `PreviewSamples.swift`: shared sample values (storage data, overview and scan-meter states, dashboard content),
+    hosts `onBackground(_:)` / `pinnedWidth(_:)` / `centered(_:)`, and `UIImage.previewPhoto(_:)` (`photo1_large…7`).
+    Text comes from existing CSV keys.
+  - `PreviewStores.swift`: `PreviewStores(.fresh / .active)`, seeded `SettingsStore`, `StatsStore`,
+    `WillBeStoredStore`, `ReviewProgressStore` built only through the S1 inits in a fresh temp directory and defaults
+    suite.
+  - `UIViewController+Preview.swift`: `inPreviewNavigation()`.
+- Seams (production defaults unchanged): `SettingsViewController.init(settingsStore:statsStore:storedStore:)`
+  (`.shared` defaults) + DEBUG `previewStorageState`; `LuckyPickerSheetViewController.init(reviewProgressStore:)` +
+  DEBUG `init(previewMonths:reviewProgressStore:)` (skips `loadMonths()`); `HomeViewController` DEBUG
+  `init(preview: PreviewContent)` (storage state, dashboard content, resume rows; no startup flow, PhotoKit or scan;
+  `isPreview` guards the loaders). These join the existing hooks (`init(previewState:)` on TipJar and the storage sheet).
+- Preview pattern (replaces CLAUDE.md's "`import SwiftUI` + `UIViewRepresentable`" line for migrated files): UIKit
+  `#Preview` closures, one per catalog state, `traits: .fixedLayout(…)` = the `ViewPreview` size:
+  `#if DEBUG` → `@available(iOS 17.0, *) #Preview("Loaded", traits: .fixedLayout(width: 394, height: 192)) {
+  PreviewCatalog.storageAnalysisLiteView.make("Loaded") }`. Rule: add a state to the catalog, then a `#Preview` that
+  calls `make`. Files outside the first wave keep their old previews.
+- `EmptyStateView` is a screen group (its actions rest on the safe area), not a view group; its short column is the
+  `#Preview` at 375×667. Onboarding's states are "Compact width" / "Regular width"; device sizes live in the `#Preview`
+  traits, and dark mode is left to S6's light/dark runs.
+- `PurgioTests/PreviewSupport/PreviewCatalogTests.swift`: unique names, every view state lays out at its size,
+  every screen loads, `PreviewStores` seeds and stays apart from `.shared`.
+
 ## S6 — Snapshot tests
-**Done when:** references are recorded and verified on the iPhone 17 and both Duo displays, light and dark.
+**Done when:** references are recorded and verified on the iPhone 17 (now the iPhone 18 Pro Max) and both Duo displays, light and dark.
 - Copy and adapt `SnapshotRenderer` (real window on the test scene, `settle()`, `drawHierarchy` 1x, Duo 0.4 s wait +
   bar relayout), `SnapshotDevice` (iPhone 17 PNG; Duo inner 669×951 and cover 466×678 as compact JPEG 0.7),
   `CompactImageSnapshotting`, `SnapshotTests` parameterized over the catalog. Precision 0.995 / perceptual 0.95.
 - `screensDisablingAnimations`: splash, shimmer skeletons, scan meter, Similar help loop.
 - Run only when asked; CI skips with `-skip-testing:PurgioTests/SnapshotTests`. Record (fails on purpose) then verify.
+
+**Notes for S8:**
+- Files (`PurgioTests/Snapshots/`): `SnapshotRenderer.swift` (`SnapshotDevice` + `SnapshotRenderer`),
+  `CompactImageSnapshotting.swift` (`.compactImage(precision:perceptualPrecision:quality: 0.7)`), `SnapshotTests.swift`
+  (`@Suite("Snapshots", .serialized)`, `@MainActor`; `Screens` and `Views`, each one test parameterized over
+  `PreviewCatalog.screens` / `.views` by group name, every state in light and dark). References in
+  `TestSnapshots/SnapshotTests/` at the repo root (`assertReference`, `verifySnapshot` with `snapshotDirectory`), not
+  the library's default `__Snapshots__`: inside the synchronized `PurgioTests` group Xcode copied the images into the
+  test bundle, and neither a membership exception nor `EXCLUDED_SOURCE_FILE_NAMES` stopped it.
+- Devices: `SnapshotDevice.iPhone` is the **iPhone 18 Pro Max (27.3)**, matched by `SIMULATOR_DEVICE_NAME`
+  (`SnapshotDevice.iPhoneName`; the plan's iPhone 17 isn't installed, the iPhone 18 Pro won't boot), PNG at 440×956;
+  `.duoInner` (669×951) and `.duoCover` (466×678) on any simulator named "iPhone Duo…", told apart by the screen's size,
+  compact JPEG. Screens `#require` one of the three (the inner display held sideways has no references). Views run on
+  the iPhone only (`.enabled(if: !SnapshotDevice.isOnDuoSimulator)`).
+- Names: `<Group>_<state-slug>.<light|dark>.png` on the iPhone, `<Group>_<state-slug>.duo-inner-<style>.jpg` /
+  `.duo-cover-<style>.jpg` on the Duo (slug: lowercase, non-alphanumerics → "-").
+- **References are English:** both tests `#require` `Bundle.main.preferredLocalizations.first == "en"`; the simulators
+  here are Turkish, so always pass `-testLanguage en -testRegion US`.
+- **References aren't committed.** `TestSnapshots/` is in `.gitignore`: references depend on the
+  simulator and iOS version, and every re-record would add megabytes of history (about 6 MB per full set). Each
+  machine keeps its own baseline. Workflow: `Scripts/snapshots.sh record` before a UI change (clean tree or `main`;
+  it warns when `Purgio/` has uncommitted changes), then `Scripts/snapshots.sh verify` after it. `record` re-records
+  everything with `TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all` and verifies once; the Duo goes through
+  `PURGIO_SNAPSHOT_DESTINATION='id=<udid>'`, run folded and unfolded upright. A fresh clone has no references: the
+  first `verify` records them (and fails), so run `record` first.
+- Run by hand (about 25 s on the iPhone, 50 s per Duo display):
+  `xcodebuild test -project Purgio.xcodeproj -scheme Purgio -destination 'id=<udid>' -only-testing:PurgioTests/SnapshotTests -testLanguage en -testRegion US`.
+  On the Duo, once unfolded upright and once folded (fold/unfold by hand). If another build holds DerivedData
+  ("database is locked"), add `-derivedDataPath <own dir>`: the run otherwise never builds and compares old references.
+  Re-record with `TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all` in xcodebuild's environment.
+- Renderer (differs from Photolift): screens `settle()` until the view tree stays unchanged for a **0.25 s quiet period**
+  (10 ms rounds, 3 s cap), because the photo access sheet decodes its sample photos on a global queue and a few quick
+  rounds captured gray tiles; views keep the quick rounds (two equal rounds). Renders use `preferredRange = .standard`:
+  the default extended range kept out-of-gamut glass colors that the PNG clips, so a dark nav bar failed against its own
+  reference. Duo: 0.4 s wait, navigation bars laid out again, settle again. No SpriteKit/RealityKit/bubble code.
+- `screensDisablingAnimations`: Home (storage shimmer), Settings (storage bar grows), StorageAnalysisSheet, TipJar
+  (failed state presents an alert; glass send button mid-fade), Onboarding (glass "Got it" mid-fade), plus `LaunchSplash`
+  and `SimilarPhotosHelp`, which aren't in the catalog yet. `viewsDisablingAnimations`: StorageAnalysisLiteView,
+  StorageAnalysisView, ScanMeterView.
+- `skippedStates` ("<Group>/<state>", each with its reason): both LuckyPicker states, because `viewDidAppear` spins to a
+  `SystemRandomNumberGenerator` pick (even "No months" changes its filter column). Follow-up: a seeded generator on
+  `init(previewMonths:…)`, then drop them from the set.
+- Inner display: the test needs it **upright** (669×951). Unfolded sideways (951×669) every screen fails its
+  `#require(snapshotDevice())` at once; rotate the simulator to portrait. `simctl io … screenshot --display=3` shows the
+  inner display, `--display=1` the cover.
 
 ## S7 — UI tests + photo seeding
 **Done when:** the core flows pass on the iPhone 17 with seeded photos.
@@ -260,6 +334,42 @@ frames.
   undo + history change type; Delete Bin remove + Delete All (system alert via interruption monitor); month complete →
   next month; Settings internet ↔ skip-iCloud visibility; Turkish smoke run.
 - Duo: same suite on the existing Duo sim; assert bin-in-slot by frames, not pixels.
+
+**Notes for S8:**
+- Seeding: `Scripts/seed-simulator-photos.sh <udid> [--fodder]` boots the simulator if needed, runs `simctl addmedia`
+  with `PurgioUITests/Fixtures/Media/` (67 files: Dec 2025 4 photos; Nov 2025 20 photos, 2 screenshot PNGs, 1 video;
+  Oct 2025 40 photos), writes a marker (`~/Library/Developer/CoreSimulator/Devices/<udid>/data/purgio-ui-seed`) so a
+  second run adds nothing, and always runs `simctl privacy grant photos com.zeynepmuslim.purgio`. `--fodder` adds the
+  October photos again. The reset is `xcrun simctl erase <udid>`; the script never runs it.
+- Fixtures come from `Scripts/generate-ui-test-fixtures.py` (Pillow + ffmpeg, run by hand, output committed): 240×320
+  numbered tiles with EXIF `DateTimeOriginal`, mid-month at noon. 2025 needs >= 50 photos or its months collapse into
+  one `year-2025` row (`sparseYearThreshold`). The screenshot PNGs carry EXIF UserComment "Screenshot" but import as
+  plain photos, so nothing relies on the Screenshots filter. The synced group bundles the media into the runner
+  (about 210 KB); no pbxproj change.
+- Run: `xcodebuild test -project Purgio.xcodeproj -scheme Purgio -destination 'id=<udid>' -only-testing:PurgioUITests`
+  (`Scripts/test.sh` skips UI tests). About 4.5 min. On the Duo, run it folded (cover), then unfold it by hand in the
+  Simulator app for the inner display; the suite is the same for every display.
+- `PurgioUITests/Support/`: `PurgioApp.launch(language:showsOnboarding:)` (`-uiTesting`, `-AppleLanguages`,
+  `-AppleLocale`, a fallback that accepts the photo-access sheet and the system prompt), `tabButton(_:)` / `select(_:)`
+  by the tab items' ids (on the Duo cover the tabs are in the system side bar, which XCUITest reports as a toolbar,
+  not a tab bar: never query `app.tabBars`),
+  `waitForNonExistence` / `waitForHittable` / `waitForLabel`, `XCUIApplication.element(_ id:)`; `Fixtures` (month keys
+  and titles, re-seed hint); `Screens.swift` screen objects (MonthsList, MonthHub, Deck, UndoHistory, DeleteBin,
+  Settings). Missing seeded months → `XCTSkip` with the re-seed hint. `DeckScreen.reviewedCount` reads the stats label
+  ("3/22 | …") or, on the inner display, the stats pill's label ("Reviewed 3 of 22. …", English only). Swipes are press-and-drag on `swipeDeck`, then a
+  0.9 s wait for the fly-off.
+- `PurgioUITests/Flows/`: Onboarding, MonthHub (cards, Continue, bin in its slot by frames: Continue's bottom edge and
+  height, after it), Swipe (bin "+1", stats, store tutorial once), UndoHistory (undo, change type Delete → Kept),
+  DeleteBin (Remove; Delete All through the app alert and PhotoKit's own prompt), MonthComplete (December → "November
+  2025"), Settings (Internet Access hides Skip iCloud, switches found by label), TurkishSmoke.
+- Accessibility identifiers added (one line each): `tab.home` / `.photos` / `.videos` / `.settings`, `monthCell.<yyyy-MM>`, `filterCard.<FilterType rawValue>`,
+  `monthHub.continue`, `swipeDeck` (the deck's pan view), `monthReview.undo` / `.history` / `.stats` / `.statsPill`,
+  `storeTutorialSheet`, `emptyState.primary` / `.secondary`, `undoHistory.table`, `historyDetail.keep` / `.delete` /
+  `.store`, `deleteBin.grid` / `.edit` / `.remove` / `.header`, `onboarding.gotIt`, `askPermission.allow`; existing
+  `floatingBinButton` (label "+N" in a deck, "Delete All" in the bin). Rule: new UI test targets get an id in setup
+  code, never in a preview section.
+- Side effects on the simulator: store swipes add photos to the real "Will Be Stored" album; Delete All moves one
+  October photo per run to Recently Deleted (the bin is wiped at launch). Everything else is wiped by `-uiTesting`.
 
 ## S8 — Docs
 **Done when:** a new session learns the whole setup from the rules files.

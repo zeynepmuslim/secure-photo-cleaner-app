@@ -500,6 +500,8 @@ final class HomeViewController: UIViewController {
     private func updateStorageAnalysisView() {
         #if DEBUG
         if let previewContent {
+            // Nothing saved: the card would otherwise read the simulator's real `StatsStore.shared`
+            storageAnalysisView.setDebugSavedBytesOverride(0)
             storageAnalysisView.update(with: previewContent.storage)
             return
         }

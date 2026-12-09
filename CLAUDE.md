@@ -959,6 +959,7 @@ English is the source; Turkish is translated in full. **Translate a language com
   - Files not migrated yet keep the old shape (`import SwiftUI` + `UIViewRepresentable` wrappers). Move a file to the catalog when you touch its previews, unless it needs PhotoKit (see `.claude/rules/testing.md`).
   - **`Purgio/PreviewSupport/`** holds the catalog (`PreviewCatalog`, `PreviewSamples`, `PreviewStores`, `UIViewController+Preview`). Every file is `#if DEBUG`, and the folder is excluded from Release by `EXCLUDED_SOURCE_FILE_NAMES = "*/PreviewSupport/*"` on the app target's Release config.
   - Preview and debug hooks: `init(previewState:)` (TipJar, StorageAnalysisBottomSheet), `HomeViewController.init(preview:)`, `LuckyPickerSheetViewController.init(previewMonths:reviewProgressStore:)`, `SettingsViewController.previewStorageState`, `init(debugImage:)` (StoreTutorial), `configureForEmptyPreview()` (DeleteBin), and the storage views' `setDebug…`.
+  - **Previews never read the simulator's real data.** The storage cards and the storage sheet read `StatsStore.shared` for the saved bytes, so every preview pins them: the catalog's storage views always pass `setDebugSavedBytesOverride` (0 unless the state sets a value), and Home's preview, Settings with `previewStorageState` and the sheet with `previewState` show 0. A swipe on the test simulator once changed the snapshots through it. A new preview of a view that reads a `.shared` store pins that value the same way.
   - Keep preview-only code inside `#if DEBUG`.
 - **`UITestingLaunchMode`** (`Application/UITestingLaunchMode.swift`): the `-uiTesting` launch argument resets the app's data for UI tests; it does nothing in Release. `AppDelegate.isRunningUnitTests` skips the startup work and `SceneDelegate`'s window under unit tests (see `.claude/rules/testing.md`).
 - `ReminderNotificationService`'s DEBUG extension adds `scheduleTestNotification(afterSeconds:)` and `getPendingCount`.
@@ -1041,10 +1042,11 @@ These are real behaviors today. Don't build on them, and fix them only when aske
     -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO
   ```
 - **The checks run by hand:** `Scripts/forbidden-api-check.sh` and `Scripts/localization-check.sh`.
-- **Testing** (the details live in `.claude/rules/testing.md` and `.claude/rules/snapshot-tests.md`; the plan's history in `Docs/Testing-Plan.md`):
+- **Testing** (the details live in `.claude/rules/testing.md` and `.claude/rules/snapshot-tests.md`; the plan's history in `Docs/Testing-Plan.md`; the contributors' guide, linked from the README, in `Docs/Running-Tests.md`, which a change to a test script or workflow updates too):
   - `PurgioTests`: unit, layout, localization and snapshot tests (Swift Testing, hosted by the app). `PurgioUITests`: XCUITest flows.
   - `Scripts/test.sh`: the unit tests. It finds the Xcode (`DEVELOPER_DIR`, else Xcode.app, else Xcode-beta.app) and the simulator (`PURGIO_TEST_DESTINATION`, else the first installed of iPhone 17 and iPhone Duo), and skips the snapshot and UI tests.
   - `Scripts/snapshots.sh record|verify`: the snapshot tests, run only when asked, against references kept local in the git-ignored `TestSnapshots/`.
+  - `Scripts/snapshots.sh diff`: runs no tests; builds `TestSnapshots/Diff/index.html` (reference, new render and their difference for each failure of the last run, from the script or Xcode) and opens it (`SNAPSHOTS_NO_OPEN=1` doesn't).
   - `Scripts/seed-simulator-photos.sh <udid>`: seeds a simulator's library from `PurgioUITests/Fixtures/Media/` before the UI tests (the fixtures come from `Scripts/generate-ui-test-fixtures.py`).
   - There is no linter.
 - **Tests don't replace building the change and running it in the simulator:**

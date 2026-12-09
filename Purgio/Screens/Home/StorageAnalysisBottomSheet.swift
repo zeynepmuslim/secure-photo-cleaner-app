@@ -263,6 +263,14 @@ final class StorageAnalysisBottomSheet: UIViewController {
         private var previewState: StorageAnalysisState?
     #endif
 
+    /// What the Saved card shows: nothing in a preview, which would otherwise read the simulator's real stats
+    private var spaceSavedBytes: Int64 {
+        #if DEBUG
+            if previewState != nil { return 0 }
+        #endif
+        return statsStore.spaceSavedBytes
+    }
+
     // MARK: - Lifecycle
 
     override init(nibName nibNameOrNil: String?, bundle nibBundleOrNil: Bundle?) {
@@ -659,7 +667,7 @@ final class StorageAnalysisBottomSheet: UIViewController {
             }
             availableRow.configure(
                 color: .storageAvailable, name: Strings.available, count: nil, size: Self.format(data.availableBytes))
-            let saved = statsStore.spaceSavedBytes
+            let saved = spaceSavedBytes
             setSavedVisible(saved > 0, bytes: saved)
             let date = data.formattedLastAnalysis
             setStatus(data.isStale ? Strings.lastAnalyzedStale(date: date) : Strings.lastAnalyzed(date: date))

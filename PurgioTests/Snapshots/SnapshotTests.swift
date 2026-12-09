@@ -68,6 +68,20 @@ struct SnapshotTests {
         .appendingPathComponent("TestSnapshots/SnapshotTests", isDirectory: true)
         .path
 
+    /// `TestSnapshots/Failures/` at the repo root: where a failing render goes, for `Scripts/snapshots.sh diff`.
+    /// Not the library's default (the test host's tmp folder), which keeps every earlier run's failures.
+    private static let failureDirectory: String = URL(fileURLWithPath: referenceDirectory)
+        .deletingLastPathComponent()
+        .appendingPathComponent("Failures", isDirectory: true)
+        .path
+
+    /// Empties `failureDirectory` once per test run (Xcode or the script) and points the library at it, so the folder
+    /// holds only this run's failures. A static: the suite is created again for every case.
+    private static let failureDirectoryPrepared: Void = {
+        try? FileManager.default.removeItem(atPath: failureDirectory)
+        setenv("SNAPSHOT_ARTIFACTS", failureDirectory, 1)
+    }()
+
     /// `assertSnapshot` against `referenceDirectory`
     private func assertReference<Format>(
         of image: UIImage,
@@ -76,6 +90,7 @@ struct SnapshotTests {
         testName: String,
         sourceLocation: SourceLocation = #_sourceLocation
     ) {
+        _ = Self.failureDirectoryPrepared
         if let failure = verifySnapshot(
             of: image,
             as: snapshotting,

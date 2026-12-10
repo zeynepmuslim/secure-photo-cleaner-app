@@ -28,6 +28,12 @@
             "value" : "Purgio"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Purgio"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -69,6 +75,12 @@
             "value" : "Purgio ajoute les photos que vous balayez vers le haut à l’album « À stocker »."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "上にスワイプした写真を、Purgioが「保管予定」アルバムに追加します。"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -108,6 +120,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Purgio affiche vos photos et vidéos mois par mois pour que vous choisissiez quoi garder. Rien ne quitte votre iPhone."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Purgioは写真とビデオを月ごとに表示するので、何を残すかを決められます。データがiPhoneの外に出ることはありません。"
           }
         },
         "tr" : {

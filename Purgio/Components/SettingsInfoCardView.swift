@@ -74,9 +74,36 @@ final class SettingsInfoCardView: UIView {
         guard let config = config, let imageName = config.buttonImageName else {
             return
         }
-        actionButton?.configuration?.image = UIImage(named: imageName)?.resized(
-            to: CGSize(width: 20, height: 20)
-        )
+        actionButton?.configuration?.image = buttonImage(named: imageName)
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        // The icon is first drawn before the card has a window, so its display scale is known only now
+        guard window != nil else { return }
+        refreshButtonIcon()
+    }
+
+    /// The asset image at the button's icon size, with its light and dark variants both kept. Redrawing a single
+    /// `UIImage(named:)` flattens it to whichever appearance is current, so the icon stopped following dark mode.
+    private func buttonImage(named name: String) -> UIImage? {
+        let size = CGSize(width: 20, height: 20)
+        let imageAsset = UIImageAsset()
+        var registered = false
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let styleTraits = UITraitCollection(userInterfaceStyle: style)
+            guard let image = UIImage(named: name, in: nil, compatibleWith: styleTraits) else { continue }
+            let format = UIGraphicsImageRendererFormat()
+            if traitCollection.displayScale > 0 {
+                format.scale = traitCollection.displayScale
+            }
+            let resized = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+            imageAsset.register(resized, with: styleTraits)
+            registered = true
+        }
+        return registered ? imageAsset.image(with: traitCollection) : nil
     }
 
     private func setup(config: SettingsInfoCardConfig) {
@@ -134,9 +161,7 @@ final class SettingsInfoCardView: UIView {
             if let sfName = config.buttonIconName {
                 buttonConfig.image = UIImage(systemName: sfName)
             } else if let imageName = config.buttonImageName {
-                buttonConfig.image = UIImage(named: imageName)?.resized(
-                    to: CGSize(width: 20, height: 20)
-                )
+                buttonConfig.image = buttonImage(named: imageName)
             }
 
             button.configuration = buttonConfig

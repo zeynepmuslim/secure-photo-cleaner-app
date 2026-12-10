@@ -34,6 +34,12 @@
             "value" : "Purgio"
           }
         },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Purgio"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -81,6 +87,12 @@
             "value" : "上にスワイプした写真を、Purgioが「保管予定」アルバムに追加します。"
           }
         },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Purgio는 위로 쓸어넘긴 사진을 ‘보관 예정’ 앨범에 추가해요."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -126,6 +138,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Purgioは写真とビデオを月ごとに表示するので、何を残すかを決められます。データがiPhoneの外に出ることはありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Purgio는 사진과 비디오를 월별로 보여 주어 무엇을 남길지 결정할 수 있게 해요. 어떤 데이터도 iPhone 밖으로 나가지 않아요."
           }
         },
         "tr" : {

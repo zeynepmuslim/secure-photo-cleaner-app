@@ -8,7 +8,7 @@ Purgio is a native iOS photo-cleanup app built with UIKit. It's Swift 5 language
 - **How it works:** the user swipes through their library month by month. Left marks an item for deletion (Delete Bin), right keeps it, and up stores it in a real "Will Be Stored" album.
   - Assets are deleted only from `DeleteBinViewController`.
   - The only money is a three-tier consumable tip jar (StoreKit 2). There are no paywalls, subscriptions, ads or feature gates.
-- **Languages:** English, Turkish and Spanish (Spanish machine translated by the Xcode agent, not yet reviewed).
+- **Languages:** English, Turkish, Spanish, French, German, Japanese, Simplified Chinese and Korean. English and Turkish are reviewed; the other six are machine translated by the Xcode agent and not yet reviewed.
 
 ## Architecture: UIKit MVC (RULE)
 
@@ -531,7 +531,7 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
     - in progress: the split capsule, the delete / keep / store chips (zero counts hidden), and `total − reviewed` over "left"
     - done: the stamped capsule, "All caught up!" (years too) and a Done pill
   - The whole row is one VoiceOver element: "title, 21 of 29 reviewed, 8 left". `prepareForReuse` calls `reset()`.
-  - The "left" caption is `monthCell.leftCount` with its number removed, which holds for English, Turkish and Spanish; a new language may need its own `monthCell.leftCaption` key.
+  - The "left" caption is `monthCell.leftCount` with its number removed, which holds for every language the app has (Japanese "残り%lld" and Korean "%lld 남음" included); a new language may need its own `monthCell.leftCaption` key.
 - **Filters:**
   - A status menu: All / Completed / In Progress / Not Started. A year menu, plus `.filterByYear`.
   - A reset button appears while a filter is active. Filters that match nothing reset themselves.
@@ -931,7 +931,7 @@ Everything stays on the device until the user sends it; Mail sends it, so the ap
 
 ## Localization
 
-English is the source; Turkish and Spanish are translated in full. **Translate a language completely or not at all.**
+English is the source; every other language (`tr`, `es`, `fr`, `de`, `ja`, `zh-Hans`, `ko`) is translated in full, all but Turkish machine translated and not yet reviewed. **Translate a language completely or not at all.**
 - **Source of truth:** the String Catalog `Localizable.xcstrings` at the repo root (about 600 keys). Edit it in Xcode's String Catalog editor, or have the Xcode agent add and translate entries: they go straight into the catalog, and no build step rewrites it. There is no CSV any more.
   - Every entry is `extractionState: manual` and every unit `state: translated` or `machine_translated` (what the Xcode agent's translations are saved as; mark them translated once reviewed). "Needs Review" or "New" fails the build.
   - String extraction is off (`SWIFT_EMIT_LOC_STRINGS = NO` for the project, the app and the widget): keys are routes, so Xcode would add entries whose English text is the key (`"state" : "new"`). Every key is added to the catalog on purpose.
@@ -953,7 +953,7 @@ English is the source; Turkish and Spanish are translated in full. **Translate a
   - Don't fill a noun into a sentence (`"This %@ is…"`): other languages make the rest agree with its gender. Give each noun its own key (`swipeCard.iCloudSubtitlePhoto` / `…Video`).
   - Never build "1 photos".
 - **Format specifiers:** `%@`, `%d`, `%lld`. Use positional specifiers (`%1$d`, `%2$@`) when word order differs between languages.
-- **Adding a string:** add the key to `Localizable.xcstrings` with every language the catalog has (`en`, `tr`, `es`) in the same change.
+- **Adding a string:** add the key to `Localizable.xcstrings` with every language the catalog has (`en`, `tr`, `es`, `fr`, `de`, `ja`, `zh-Hans`, `ko`) in the same change.
 - **Byte sizes:** `Int64.formattedBytes()` (`ByteCountFormatter`, `.file`, `zeroPadsFractionDigits`: "476.50 GB", not "476.5 GB", so sizes shown side by side line up; `allowsNonnumericFormatting = false`: "0 KB", not "Zero KB"). Never format sizes by hand (`String(format: "%.2f GB")`): the decimal separator must follow the language.
 - **Check:** `Scripts/localization-check.sh` runs as the **Localization check** build phase, before Sources. It fails the build when:
   - an `NSLocalizedString` literal key isn't a dotted route

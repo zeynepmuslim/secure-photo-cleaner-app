@@ -52,6 +52,7 @@ private enum Strings {
     static let suggestionScreenshots = NSLocalizedString("suggestion.screenshots", comment: "Suggestion: review screenshots")
     static let suggestionOldestFiles = NSLocalizedString("suggestion.oldestFiles", comment: "Suggestion: start with oldest files")
     static let suggestionDuplicateShots = NSLocalizedString("suggestion.duplicateShots", comment: "Suggestion: clean up duplicates")
+    static let suggestionPickMonth = NSLocalizedString("suggestion.pickMonth", comment: "Default dashboard card subtitle, above the Browse Photos button")
 
     // Analytics
     static func freedUpSoFar(saved: String) -> String {
@@ -138,13 +139,14 @@ struct DashboardCardContent {
 
     static var defaultContent: DashboardCardContent {
         let title = MotivationMessages.random()
-        let suggestion = ActionSuggestion.random()
+        // Before any analysis the card always leads to the Photos tab, so its subtitle says that
+        // instead of a random suggestion the button wouldn't follow
         return DashboardCardContent(
             type: .motivation,
             icon: "sparkles",
             iconColor: .systemBlue,
             title: title,
-            subtitle: suggestion.message,
+            subtitle: Strings.suggestionPickMonth,
             action: .browsePhotos
         )
     }
@@ -266,10 +268,6 @@ struct ActionSuggestion {
             }
         )
     ]
-
-    static func random() -> ActionSuggestion {
-        suggestions.randomElement() ?? suggestions[0]
-    }
 }
 
 struct AnalyticsTemplate {

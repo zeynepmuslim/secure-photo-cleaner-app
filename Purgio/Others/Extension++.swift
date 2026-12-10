@@ -9,31 +9,46 @@ import Foundation
 import UIKit.UIView
 
 extension Int {
-    /// A count in at most 4 characters: "950", "1.5K", "12K". The thousands suffix and the
-    /// decimal separator follow the app's language, so Turkish reads "1,5B", "12B".
+    /// A count in at most 4 characters: "950", "1.5K", "12K". The suffix and the decimal separator
+    /// follow the app's language, so Turkish reads "1,5B", "12B". Languages that count in ten
+    /// thousands (Chinese, Japanese, Korean) group by 10,000 instead: "9500", "2.5万", "12万".
     var compactFormatted: String {
-        compactFormatted(suffix: CommonStrings.thousandsSuffix, formatter: Self.compactThousandsFormatter)
+        compactFormatted(
+            suffix: CommonStrings.thousandsSuffix, unit: Self.compactUnit(localization: Self.appLocalization),
+            formatter: Self.compactThousandsFormatter)
     }
 
     #if DEBUG
-    /// `compactFormatted` in a given language (`"en"`, `"tr"`) with its thousands suffix, for tests.
+    /// `compactFormatted` in a given language (`"en"`, `"tr"`, `"zh-Hans"`) with its suffix, for tests.
     func compactFormatted(localization: String, suffix: String) -> String {
-        compactFormatted(suffix: suffix, formatter: Self.makeCompactThousandsFormatter(localization: localization))
+        compactFormatted(
+            suffix: suffix, unit: Self.compactUnit(localization: localization),
+            formatter: Self.makeCompactThousandsFormatter(localization: localization))
     }
     #endif
 
-    private func compactFormatted(suffix: String, formatter: NumberFormatter) -> String {
-        guard self >= 1_000 else { return "\(self)" }
-        if self >= 10_000 { return "\(self / 1_000)\(suffix)" }
-        let thousands = NSNumber(value: Double(self) / 1_000)
-        let number = formatter.string(from: thousands) ?? "\(self / 1_000)"
+    /// `unit` is what one suffix stands for: 1,000, or 10,000 where the language counts in ten thousands.
+    /// Below one unit the count shows in full; under ten units with one fraction digit; above, whole.
+    private func compactFormatted(suffix: String, unit: Int, formatter: NumberFormatter) -> String {
+        guard self >= unit else { return "\(self)" }
+        if self >= unit * 10 { return "\(self / unit)\(suffix)" }
+        let units = NSNumber(value: Double(self) / Double(unit))
+        let number = formatter.string(from: units) ?? "\(self / unit)"
         return number + suffix
+    }
+
+    private static let appLocalization = Bundle.main.preferredLocalizations.first ?? "en"
+
+    /// 10,000 for the languages whose compact suffix (`common.thousandsSuffix`) is a ten-thousands
+    /// one (万, 만), else 1,000
+    private static func compactUnit(localization: String) -> Int {
+        let language = localization.split(separator: "-").first.map(String.init) ?? localization
+        return ["zh", "ja", "ko"].contains(language) ? 10_000 : 1_000
     }
 
     /// One fraction digit at most, rounded down so a count is never overstated, in the
     /// app's language rather than the region's
-    private static let compactThousandsFormatter = makeCompactThousandsFormatter(
-        localization: Bundle.main.preferredLocalizations.first ?? "en")
+    private static let compactThousandsFormatter = makeCompactThousandsFormatter(localization: appLocalization)
 
     private static func makeCompactThousandsFormatter(localization: String) -> NumberFormatter {
         let formatter = NumberFormatter()

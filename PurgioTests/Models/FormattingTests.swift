@@ -27,6 +27,14 @@ struct FormattingTests {
     }
 
     @Test(arguments: [
+        (999, "999"), (9_999, "9999"), (10_000, "1万"), (25_000, "2.5万"), (25_999, "2.5万"),
+        (99_999, "9.9万"), (100_000, "10万"), (123_456, "12万"),
+    ])
+    func compactFormattedInChineseCountsTenThousands(value: Int, expected: String) {
+        #expect(value.compactFormatted(localization: "zh-Hans", suffix: "万") == expected)
+    }
+
+    @Test(arguments: [
         (done: 0, total: 10, percent: 0),
         (done: 5, total: 0, percent: 0),
         (done: 1, total: 1_000, percent: 1),

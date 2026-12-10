@@ -33,6 +33,12 @@
             "state" : "translated",
             "value" : "Purgio"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Purgio"
+          }
         }
       }
     },
@@ -68,6 +74,12 @@
             "state" : "translated",
             "value" : "Purgio, yukarı kaydırdığınız fotoğrafları “Depolanacak” albümüne ekler."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Purgio会将你向上滑动的照片添加到“待存放”相簿。"
+          }
         }
       }
     },
@@ -102,6 +114,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purgio, neyi tutacağınıza karar verebilmeniz için fotoğraf ve videolarınızı ay ay gösterir. Hiçbir şey iPhone'unuzdan çıkmaz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Purgio按月份显示你的照片和视频，方便你决定保留哪些。任何内容都不会离开你的iPhone。"
           }
         }
       }

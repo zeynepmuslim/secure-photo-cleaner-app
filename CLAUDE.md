@@ -67,7 +67,7 @@ Dependencies are `final class` singletons with `static let shared` and `private 
 | `SettingsStore`, `OnboardingStore` | `UserDefaults` wrappers |
 | `UndoHistoryManager` | Per-session swipe undo stacks |
 | `DashboardCardManager` | Home's smart dashboard card + 5-minute gallery-context cache |
-| `DateFormatterManager` | Cached formatters: `yyyy-MM` (en_US_POSIX), `MMMM yyyy`, `MM.yyyy`, short time, `dayMonthTime` ("12 Oct, 18:30", localized template `dMMMjmm`), `monthName(fromMonthKey:)` ("August", nil for year keys) |
+| `DateFormatterManager` | Cached formatters: `yyyy-MM` (en_US_POSIX), the month and year (template `yMMMM`: "August 2025", "2025年8月"), `MM.yyyy`, short time, `dayMonthTime` ("12 Oct, 18:30", localized template `dMMMjmm`), `monthName(fromMonthKey:)` ("August", "8月" in Chinese, Japanese and Korean; nil for year keys), `compactMonth(fromMonthKey:)` (template `yMM`: "08/2025", "2025年8月") |
 | `HapticFeedbackManager` | All haptics |
 | `TipJarManager` (`@MainActor`, `ObservableObject`) | StoreKit 2 products and purchases |
 | `iCloudSyncLogger` | Categorized iCloud logging (off: `shouldLog = false`) |
@@ -1007,6 +1007,7 @@ These are real behaviors today. Don't build on them, and fix them only when aske
   - `cancelAnalysis()` and `performBasicOnlyAnalysis()` have no callers.
 - **Cancelling a filter scan doesn't stop the work.** `PhotoProcessor`'s streams run in an inner `Task` that nobody cancels (no `onTermination`), so after Cancel on the loading screen the scan runs to its end unseen.
 - **Unused storage title strings** since every storage surface took the shared `common.storageTitle` (entries kept in the catalog): `storageLite.storage`, `storageSheet.title`, `settings.storageCardTitle`, `settings.storageAnalysis`.
+- **Unused `analytics.and`** since the dashboard joins its counts through `analytics.photosAndVideos` (the entry is kept in the catalog).
 - **Unused `processing.*` strings** since the loading screen's redesign (entries kept in the catalog): `analyzingFileSizes`, `calculating`, `estimateRemaining`, `initializingDetector`, `loadingPhotos`, `scanningFaces`, `warmingUp`.
 - **Every store falls back to `NSTemporaryDirectory()`** when Documents is unavailable (`StoragePaths.documents`).
 - **`SimilarPhotosViewController`** uses the legacy `PHPhotoLibrary.authorizationStatus()` without `.readWrite`.
@@ -1021,7 +1022,7 @@ These are real behaviors today. Don't build on them, and fix them only when aske
 - **Errors:** no `try!`. `fatalError` only in `init(coder:)`. `as!` only for cell dequeues and `layerClass` casts. Prefer `guard let` over force-unwraps and IUOs.
 - **Logging:** `AppLog.breadcrumb(.category, "message")` for what the user did or the app decided (it reaches crash reports), `AppLog.error(...)` for failures that don't crash; never asset identifiers, file names, month keys or anything about the photos (counts, screens, choices and error codes only). `print("[TypeName] message")` stays for local debug output; keep noisy logs in `#if DEBUG`.
 - **File headers:** the Xcode template (`//  Name.swift`, `//  Purgio`, `//  Created by …`).
-- **Shared extensions:** helpers go in `Others/Extension++.swift` (`Int.compactFormatted` ("1.5K", "12K"; the suffix is `common.thousandsSuffix` and the decimal follows the app's language, so Turkish reads "1,5B"), `Int.roundedPercent(of:)` (the percent every progress text shows: rounded, 1…99 while in progress), `Int64.formattedBytes()`, `UIView.spacer`, `UIImage.resized(to:)`, `UIImage.availableSymbolName(_:)` (the first SF Symbol name this iOS has, for symbols newer than iOS 15), `Bundle.appLanguageList` (the app's languages named in its current language, read from the bundle: Settings' language row)). Type extensions go in `Type+Topic.swift`.
+- **Shared extensions:** helpers go in `Others/Extension++.swift` (`Int.compactFormatted` ("1.5K", "12K"; the suffix is `common.thousandsSuffix` and the decimal follows the app's language, so Turkish reads "1,5B"; Chinese, Japanese and Korean group by 10,000, so Chinese reads "9500", "2.5万", "12万"), `Int.roundedPercent(of:)` (the percent every progress text shows: rounded, 1…99 while in progress), `Int64.formattedBytes()`, `UIView.spacer`, `UIImage.resized(to:)`, `UIImage.availableSymbolName(_:)` (the first SF Symbol name this iOS has, for symbols newer than iOS 15), `Bundle.appLanguageList` (the app's languages named in its current language, read from the bundle: Settings' language row)). Type extensions go in `Type+Topic.swift`.
 - **Commits:** English, lowercase conventional prefixes (`fix:`, `refactor:`, `feat:`), a short subject, and an optional body explaining why.
 - Never hard-code user-facing strings. See **Localization**.
 

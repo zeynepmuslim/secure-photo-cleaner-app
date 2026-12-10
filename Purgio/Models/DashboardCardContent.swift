@@ -68,7 +68,11 @@ private enum Strings {
             "analytics.totalCleanup", comment: "Analytics: total cleanup summary: '3 photos', '1 video', then the size saved"),
             photos, videos, saved)
     }
-    static let and = NSLocalizedString("analytics.and", comment: "And conjunction")
+    static func photosAndVideos(photos: String, videos: String) -> String {
+        String(format: NSLocalizedString(
+            "analytics.photosAndVideos", comment: "Analytics: '3 photos' and '2 videos' joined, e.g. '3 photos and 2 videos'"),
+            photos, videos)
+    }
     static func cleanedSaving(items: String, saved: String) -> String {
         String(format: NSLocalizedString("analytics.cleanedSaving", comment: "Analytics: cleaned items, saving space"), items, saved)
     }
@@ -290,8 +294,9 @@ struct AnalyticsTemplate {
             let photosText = data.photosDeleted > 0
                 ? Strings.photosCount(data.photosDeleted)
                 : ""
-            let combined = [photosText, videosText].filter { !$0.isEmpty }.joined(
-                separator: " " + Strings.and + " ")
+            let combined = photosText.isEmpty || videosText.isEmpty
+                ? photosText + videosText
+                : Strings.photosAndVideos(photos: photosText, videos: videosText)
             guard !combined.isEmpty else { return nil }
             return Strings.cleanedSaving(items: combined, saved: data.formattedTotalSaved)
         },

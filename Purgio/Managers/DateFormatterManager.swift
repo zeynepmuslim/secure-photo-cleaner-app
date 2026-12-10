@@ -19,17 +19,20 @@ final class DateFormatterManager {
         return formatter
     }()
 
-    /// January 2026
+    /// January 2026 (localized order: "2026年1月", "enero de 2026")
     private lazy var monthDisplayFormatter: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.dateFormat = "MMMM yyyy"
+        formatter.setLocalizedDateFormatFromTemplate("yMMMM")
         return formatter
     }()
 
-    /// January (standalone month name)
+    /// January (standalone month name). Chinese, Japanese and Korean name a month by its number
+    /// ("11月", "11월"), the way their month and year titles do, rather than spelling it out ("十一月").
     private lazy var monthNameFormatter: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.dateFormat = "LLLL"
+        let numericMonthLanguages: Set<String> = ["zh", "ja", "ko"]
+        let usesNumericMonth = formatter.locale.languageCode.map(numericMonthLanguages.contains) ?? false
+        formatter.dateFormat = usesNumericMonth ? "LLL" : "LLLL"
         return formatter
     }()
 
@@ -139,12 +142,17 @@ final class DateFormatterManager {
         videoDurationFormatter.string(from: seconds) ?? "0:00"
     }
 
-    /// "2025-01" → "01-2025"
+    /// 01/2026 in the language's order and separator ("01.2026" in Turkish, "2026年1月" in Chinese)
+    private lazy var compactMonthFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate("yMM")
+        return formatter
+    }()
+
+    /// "2025-01" → "01/2025" (localized, see `compactMonthFormatter`)
     func compactMonth(fromMonthKey monthKey: String) -> String? {
         guard let date = date(fromMonthKey: monthKey) else { return nil }
-        let comps = Calendar.current.dateComponents([.year, .month], from: date)
-        guard let year = comps.year, let month = comps.month else { return nil }
-        return String(format: "%02d-%d", month, year)
+        return compactMonthFormatter.string(from: date)
     }
 
     /// Get the start and end dates for a month key

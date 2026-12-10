@@ -2,10 +2,10 @@
 //  LocalizationCatalogTests.swift
 //  PurgioTests
 //
-//  Localizable.xcstrings is the source of every string (edited in Xcode, or filled in by the Xcode agent). These tests
-//  read it (and the app's sources) from the repo and fail, listing every bad key at once, on a key that isn't a dotted
-//  route, a language left incomplete, format specifiers that differ from English, or a literal NSLocalizedString key
-//  with no entry.
+//  Localizable.xcstrings is the source of every string, and Purgio/Resources/InfoPlist.xcstrings of the permission
+//  prompts (edited in Xcode, or filled in by the Xcode agent). These tests read them (and the app's sources) from the
+//  repo and fail, listing every bad key at once, on a key that isn't a dotted route, a language left incomplete, format
+//  specifiers that differ from English, or a literal NSLocalizedString key with no entry.
 //
 
 import Foundation
@@ -44,6 +44,20 @@ struct LocalizationCatalogTests {
             entry.specifierMismatches(reference: catalog.sourceLanguage).map { "\(entry.key): \($0)" }
         }
         #expect(failures.isEmpty, Self.report("Format specifiers that differ from English", failures))
+    }
+
+    @Test func infoPlistCatalogIsCompletelyTranslated() throws {
+        let strings = try Self.catalog()
+        let infoPlist = try Self.catalog("Purgio/Resources/InfoPlist.xcstrings")
+        let keys = Set(infoPlist.entries.map(\.key))
+        #expect(keys.isSuperset(of: ["NSPhotoLibraryUsageDescription", "NSPhotoLibraryAddUsageDescription"]),
+                "InfoPlist.xcstrings keys: \(keys.sorted())")
+        // The permission prompts come in every language the app's strings do.
+        let languages = strings.languages.union(infoPlist.languages)
+        let failures = infoPlist.entries.flatMap { entry in
+            entry.completenessProblems(languages: languages).map { "\(entry.key): \($0)" }
+        }
+        #expect(failures.isEmpty, Self.report("Incomplete InfoPlist.xcstrings translations", failures))
     }
 
     @Test func everyLiteralKeyInCodeExists() throws {
@@ -136,8 +150,8 @@ private extension LocalizationCatalogTests {
         try String(contentsOf: repoRoot.appendingPathComponent(relativePath), encoding: .utf8)
     }
 
-    static func catalog() throws -> Catalog {
-        let data = try Data(contentsOf: repoRoot.appendingPathComponent("Localizable.xcstrings"))
+    static func catalog(_ relativePath: String = "Localizable.xcstrings") throws -> Catalog {
+        let data = try Data(contentsOf: repoRoot.appendingPathComponent(relativePath))
         return try Catalog(data: data)
     }
 

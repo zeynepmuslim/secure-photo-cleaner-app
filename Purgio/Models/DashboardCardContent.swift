@@ -275,6 +275,26 @@ struct InProgressMonthInfo {
     }
 
     var formattedProgress: String {
-        return "You left \(formattedMonth) at \(percentComplete)% (\(reviewedCount)/\(totalCount) reviewed)"
+        let percent = Self.percentFormatter.string(from: NSNumber(value: Double(percentComplete) / 100))
+            ?? "\(percentComplete)%"
+        return Strings.resumeProgress(month: formattedMonth, percent: percent, reviewed: reviewedCount, total: totalCount)
+    }
+
+    private static let percentFormatter: NumberFormatter = {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .percent
+        formatter.maximumFractionDigits = 0
+        return formatter
+    }()
+}
+
+// MARK: - Strings
+
+private enum Strings {
+    static func resumeProgress(month: String, percent: String, reviewed: Int, total: Int) -> String {
+        String(format: NSLocalizedString(
+            "dashboard.resumeProgress",
+            comment: "Resume card: the month, the percent reviewed, then reviewed / total, e.g. 'You left August at 40% (8/20 reviewed)'"),
+            month, percent, reviewed, total)
     }
 }

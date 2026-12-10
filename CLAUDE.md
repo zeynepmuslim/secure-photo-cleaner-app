@@ -371,6 +371,7 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
   - `hasShownInitialICloudWarning`, `hasShownPerCardICloudWarning`, `hasShownStoreTutorial`
   - `remindersEnabled`, `reminderHour` (20), `reminderMinute` (0), `reminderFrequency` (`.weekly`), `reminderWeekdays` (`[6]`, Friday), `reminderMonthDay` (1, clamped to 1…28)
   - `tablePoseControlsLayout` (`TablePoseControlsLayout` raw value, `.trackpad` default; defined next to `MonthReviewViewController`)
+  - `willBeStoredAlbumIdentifier` (the "Will Be Stored" album's PhotoKit local identifier; nil until it's found or created)
 - **`OnboardingStore`:** `hasCompletedOnboarding`.
 - **`DashboardCardManager`:** `hasGeneratedDashboardCard`. `cachedDashboardCardContent` is declared but unused.
 - **`StorageAnalysisManager`:** `storageAnalysisSessionId`, `iCloudPhotosSyncOn`.
@@ -385,7 +386,7 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
   - `loadMonthBuckets(mediaType:)` groups assets by `DateFormatterManager.monthKey` (`"yyyy-MM"`), newest first, into `MonthBucket { key, title, totalCount }`.
   - The cache is valid for 300 s. Call `invalidateMonthBucketsCache()` after anything changes the library: deletions, or the limited-library picker closing.
   - `AppDelegate` preloads it when access is granted.
-- **"Will Be Stored" album:** `getOrCreateWillBeStoredAlbum()` finds or creates an album titled exactly `"Will Be Stored"` (not localized; see **Known issues**). Use `addAssetToWillBeStoredAlbum` and `removeAssetFromWillBeStoredAlbum`.
+- **"Will Be Stored" album:** `getOrCreateWillBeStoredAlbum()` finds the album by the local identifier saved in `SettingsStore.willBeStoredAlbumIdentifier`, else by title (the localized `photoLibrary.willBeStoredAlbum`, then the English "Will Be Stored" every earlier version used, saving the match's identifier), and otherwise creates it with the localized title ("Depolanacak" in Turkish). An existing album keeps its name, so a language change or a renamed album never makes a second one. Use `addAssetToWillBeStoredAlbum` and `removeAssetFromWillBeStoredAlbum`; removing never creates the album.
 - **Limited access:**
   - Use `PHPhotoLibrary.shared().presentLimitedLibraryPicker(from:completionHandler:)`. `PHPickerViewController` only returns copies and doesn't expand the accessible set.
   - After the picker closes, call `invalidateMonthBucketsCache()` before reloading, or the cached empty result comes back.
@@ -956,10 +957,10 @@ English is the source; Turkish is translated in full. **Translate a language com
 - **Check:** `Scripts/localization-check.sh` runs as the **Localization check** build phase, before Sources. It fails the build when:
   - an `NSLocalizedString` literal key isn't a dotted route
   - a key is missing from `Localizable.xcstrings`
-  - any catalog entry lacks a language the catalog holds, or has a unit that is empty or not `translated`
+  - any entry of `Localizable.xcstrings` or `InfoPlist.xcstrings` lacks a language the catalog holds, or has a unit that is empty or not `translated`
 
   Interpolated keys (`"notification.fallback\(i)"`) are skipped. Keys used only by previews and not yet in the catalog are listed in its `ALLOWLIST`; never allowlist a key the shipping UI shows.
-- **Info.plist:** the permission strings (`NSPhotoLibraryUsageDescription`, `NSPhotoLibraryAddUsageDescription`) are English-only `INFOPLIST_KEY_*` build settings. No `InfoPlist.xcstrings` exists yet.
+- **Info.plist:** the permission prompts (`NSPhotoLibraryUsageDescription`, `NSPhotoLibraryAddUsageDescription`) and `CFBundleDisplayName` are translated in `Purgio/Resources/InfoPlist.xcstrings` (its keys are Apple's plist keys, so the dotted-route rule doesn't apply). The `INFOPLIST_KEY_*` build settings hold the English text and must match the catalog's `en` values. The localization check and `LocalizationCatalogTests` require it complete in every language the app has.
 - **Adding a language:** see `Docs/Developer-Localization-Guide.md`. Add it in Xcode (Project → Info → Localizations), then translate every catalog entry (the Xcode agent can); a half-translated language fails the build.
 
 ## DEBUG-only code
@@ -995,16 +996,7 @@ These are real behaviors today. Don't build on them, and fix them only when aske
 - **Home:**
   - It doesn't reload after the permission grant: the sheet's dismissal doesn't trigger `viewWillAppear`, and Home doesn't observe `.photoAuthorizationGranted`.
   - The dashboard card only applies freshly generated content after the user has left Home once (`hasNavigatedAway`).
-- **Hard-coded English user-facing strings:**
-  - `FilterStatus` raw values in MonthsList's menu
-  - "Skip" in `SwipeCardView` and `iCloudWarningSheet`
-  - `MediaPreviewViewController` "Undo" and "Failed to load…"
-  - `FloatingBinButton.morphToWide`'s "Delete All" (overridden immediately)
-  - MonthReview's "Internet access enabled…" alert
-  - the resume card's `formattedProgress`
-  - Live Activity `statusMessage`s
-  - `TipJarManager.StoreError`
-  - the "Will Be Stored" album name
+- **Existing "Will Be Stored" albums keep their English name.** Albums created before the title was localized are found and reused, never renamed, so a Turkish user who stored photos before sees "Will Be Stored" while the app's text says "Depolanacak".
 - **DeleteBin** prints `[BIN DEBUG]` / `[BIN SYNC]` lines in `numberOfItems` / `cellForItem` without `#if DEBUG`.
 - **Screens outside the Duo work pin their horizontal edges to `view` instead of the safe area** (sheets, Onboarding; see **iPhone Duo**).
 - **`PHPhotoLibraryPreventAutomaticLimitedAccessAlert` isn't set,** so iOS may show its own "select more photos" alert.

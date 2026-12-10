@@ -413,29 +413,51 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
 
     // MARK: - Will Be Stored Album Management
 
-    /// Get or create the "Will Be Stored" album
+    /// The album's English title, the one every version before localization created it with.
+    private static let legacyWillBeStoredAlbumTitle = "Will Be Stored"
+
+    /// The "Will Be Stored" album, or nil when it doesn't exist. Found by the saved local identifier first, then by
+    /// title (the localized one, then the English one older versions used), so a language change or a renamed album
+    /// never leads to a second album. A match by title has its identifier saved for next time. Fetches synchronously:
+    /// call it off main.
+    private func findWillBeStoredAlbum() -> PHAssetCollection? {
+        let settings = SettingsStore.shared
+        if let identifier = settings.willBeStoredAlbumIdentifier,
+           let album = PHAssetCollection.fetchAssetCollections(
+               withLocalIdentifiers: [identifier], options: nil).firstObject {
+            return album
+        }
+        var titles = [Strings.willBeStoredAlbumTitle]
+        if !titles.contains(Self.legacyWillBeStoredAlbumTitle) {
+            titles.append(Self.legacyWillBeStoredAlbumTitle)
+        }
+        for title in titles {
+            let fetchOptions = PHFetchOptions()
+            fetchOptions.predicate = NSPredicate(format: "title = %@", title)
+            if let album = PHAssetCollection.fetchAssetCollections(
+                with: .album, subtype: .any, options: fetchOptions).firstObject {
+                settings.willBeStoredAlbumIdentifier = album.localIdentifier
+                return album
+            }
+        }
+        return nil
+    }
+
+    /// Get or create the "Will Be Stored" album. A new album takes the localized title ("Depolanacak" in Turkish);
+    /// an existing one keeps its name.
     func getOrCreateWillBeStoredAlbum() async -> PHAssetCollection? {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                let albumName = "Will Be Stored"
-
-                // Check if album already exists
-                let fetchOptions = PHFetchOptions()
-                fetchOptions.predicate = NSPredicate(format: "title = %@", albumName)
-                let collections = PHAssetCollection.fetchAssetCollections(
-                    with: .album, subtype: .any, options: fetchOptions)
-
-                if let existingAlbum = collections.firstObject {
+                if let existingAlbum = self.findWillBeStoredAlbum() {
                     continuation.resume(returning: existingAlbum)
                     return
                 }
 
-                //then create it
                 var albumPlaceholder: PHObjectPlaceholder?
                 do {
                     try PHPhotoLibrary.shared().performChangesAndWait {
                         let createAlbumRequest = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(
-                            withTitle: albumName)
+                            withTitle: Strings.willBeStoredAlbumTitle)
                         albumPlaceholder = createAlbumRequest.placeholderForCreatedAssetCollection
                     }
 
@@ -445,6 +467,7 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
                             withLocalIdentifiers: [placeholder.localIdentifier], options: nil
                         ).firstObject
                     {
+                        SettingsStore.shared.willBeStoredAlbumIdentifier = album.localIdentifier
                         continuation.resume(returning: album)
                     } else {
                         continuation.resume(returning: nil)
@@ -487,9 +510,14 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
         PHPhotoLibrary.shared().unregisterChangeObserver(self)
     }
 
+    /// Removes an asset from the "Will Be Stored" album. Never creates the album: with none there is nothing to remove.
     func removeAssetFromWillBeStoredAlbum(asset: PHAsset) async -> Bool {
-        guard let album = await getOrCreateWillBeStoredAlbum() else {
-            print("Failed to get or create 'Will Be Stored' album")
+        let album: PHAssetCollection? = await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(returning: self.findWillBeStoredAlbum())
+            }
+        }
+        guard let album else {
             return false
         }
 
@@ -512,6 +540,13 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
             }
         }
     }
+}
+
+// MARK: - Strings
+
+private enum Strings {
+    static let willBeStoredAlbumTitle = NSLocalizedString(
+        "photoLibrary.willBeStoredAlbum", comment: "Title of the Photos album that swiped-up photos are added to")
 }
 
 // MARK: - Notification Names

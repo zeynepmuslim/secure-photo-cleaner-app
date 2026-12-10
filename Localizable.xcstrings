@@ -855,6 +855,23 @@
         }
       }
     },
+    "dashboard.resumeProgress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You left %1$@ at %2$@ (%3$lld/%4$lld reviewed)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ayında %2$@ tamamladınız (%3$lld/%4$lld incelendi)"
+          }
+        }
+      }
+    },
     "dashboard.reviewScreenshots" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2447,6 +2464,23 @@
         }
       }
     },
+    "floatingBin.deleteAll" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete All"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tümünü Sil"
+          }
+        }
+      }
+    },
     "floatingBin.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2889,6 +2923,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu fotoğraf iCloud'da saklanıyor ve şu anda indirilemiyor. Görüntülemek için internete bağlanın veya Ayarlar'dan internet erişimini etkinleştirin."
+          }
+        }
+      }
+    },
+    "iCloudWarning.skip" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atla"
           }
         }
       }
@@ -4227,6 +4278,23 @@
         }
       }
     },
+    "monthReview.internetEnabled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Internet access enabled. iCloud photos will download."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İnternet erişimi açıldı. iCloud fotoğrafları indirilecek."
+          }
+        }
+      }
+    },
     "monthReview.keep" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5039,6 +5107,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Durum"
+          }
+        }
+      }
+    },
+    "monthsList.statusAll" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Statuses"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm Durumlar"
+          }
+        }
+      }
+    },
+    "monthsList.statusCompleted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completed"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamamlanan"
+          }
+        }
+      }
+    },
+    "monthsList.statusInProgress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Progress"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devam Eden"
+          }
+        }
+      }
+    },
+    "monthsList.statusNotStarted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Started"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlanmamış"
           }
         }
       }
@@ -5889,6 +6025,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purgio'a Hoş Geldiniz"
+          }
+        }
+      }
+    },
+    "photoLibrary.willBeStoredAlbum" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Will Be Stored"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depolanacak"
           }
         }
       }
@@ -10461,6 +10614,23 @@
         }
       }
     },
+    "swipeCard.skip" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atla"
+          }
+        }
+      }
+    },
     "tab.home" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10975,6 +11145,23 @@
         }
       }
     },
+    "tipJar.verificationFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The App Store couldn't verify this purchase."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store bu satın alımı doğrulayamadı."
+          }
+        }
+      }
+    },
     "undoAction.keptPhoto" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11318,6 +11505,91 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Videolar taranıyor..."
+          }
+        }
+      }
+    },
+    "widget.statusComplete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analysis complete"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analiz tamamlandı"
+          }
+        }
+      }
+    },
+    "widget.statusPaused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analysis paused"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analiz duraklatıldı"
+          }
+        }
+      }
+    },
+    "widget.statusPhotos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyzing photos… (%1$lld/%2$lld)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotoğraflar analiz ediliyor… (%1$lld/%2$lld)"
+          }
+        }
+      }
+    },
+    "widget.statusStarting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starting analysis…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analiz başlıyor…"
+          }
+        }
+      }
+    },
+    "widget.statusVideos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyzing videos… (%1$lld/%2$lld)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videolar analiz ediliyor… (%1$lld/%2$lld)"
           }
         }
       }

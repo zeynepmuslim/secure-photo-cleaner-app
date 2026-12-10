@@ -8,6 +8,13 @@
 import Foundation
 import StoreKit
 
+// MARK: - Strings
+
+private enum Strings {
+    static let verificationFailed = NSLocalizedString(
+        "tipJar.verificationFailed", comment: "Error when the App Store couldn't verify a tip purchase")
+}
+
 @MainActor
 final class TipJarManager: ObservableObject {
 
@@ -24,7 +31,7 @@ final class TipJarManager: ObservableObject {
         case verificationFailed
 
         var errorDescription: String? {
-            "Transaction verification failed."
+            Strings.verificationFailed
         }
     }
 

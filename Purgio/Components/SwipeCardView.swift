@@ -10,6 +10,7 @@ import UIKit
 private enum Strings {
     static let enableInternetAccess = NSLocalizedString("swipeCard.enableInternetAccess", comment: "Enable internet access button")
     static let lowQuality = NSLocalizedString("swipeCard.lowQuality", comment: "Low quality badge label")
+    static let skip = NSLocalizedString("swipeCard.skip", comment: "Skip button on an iCloud photo that can't load offline")
     static func iCloudNotDownloaded(mediaTypeName: String) -> String {
         String(format: NSLocalizedString("swipeCard.iCloudNotDownloaded", comment: "iCloud not downloaded title, e.g. 'iCloud Photo Not Downloaded'"), mediaTypeName)
     }
@@ -166,7 +167,7 @@ final class SwipeCardView: UIView {
     private lazy var skipButton: DynamicGlassButton = {
         let button = DynamicGlassButton()
         button.configure(
-            title: "Skip",
+            title: Strings.skip,
             systemImage: "chevron.right.2",
             style: .prominent,
             backgroundColor: .systemGray,

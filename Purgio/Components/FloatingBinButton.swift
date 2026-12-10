@@ -11,6 +11,7 @@ import UIKit
 
 private enum Strings {
     static let title = NSLocalizedString("floatingBin.title", comment: "Bin button title when it has room for one")
+    static let deleteAll = NSLocalizedString("floatingBin.deleteAll", comment: "Wide bin button title on the Delete Bin")
     static func titleWithCount(_ count: String) -> String {
         String(format: NSLocalizedString("floatingBin.titleWithCount", comment: "Bin button title with its count, e.g. Bin · 14"), count)
     }
@@ -172,7 +173,7 @@ class FloatingBinButton: UIButton {
 
         var container = AttributeContainer()
         container.font = UIFont.systemFont(ofSize: 18, weight: .semibold)
-        config.attributedTitle = AttributedString("Delete All", attributes: container)
+        config.attributedTitle = AttributedString(Strings.deleteAll, attributes: container)
 
         configuration = config
 

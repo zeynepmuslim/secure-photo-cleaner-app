@@ -1296,7 +1296,7 @@ final class MonthsListViewController: UIViewController {
 
         // Status Actions
         let statusActions = FilterStatus.allCases.map { status in
-            UIAction(title: status.rawValue, state: activeStatusFilter == status ? .on : .off) { [weak self] _ in
+            UIAction(title: status.title, state: activeStatusFilter == status ? .on : .off) { [weak self] _ in
                 self?.activeStatusFilter = status
                 self?.applyFilters()
             }

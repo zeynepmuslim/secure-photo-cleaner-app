@@ -43,9 +43,28 @@ struct YearItem {
     let mediaType: PHAssetMediaType
 }
 
-enum FilterStatus: String, CaseIterable {
-    case all = "All Statuses"
-    case completed = "Completed"
-    case inProgress = "In Progress"
-    case notStarted = "Not Started"
+enum FilterStatus: CaseIterable {
+    case all
+    case completed
+    case inProgress
+    case notStarted
+
+    /// The months list's status menu title.
+    var title: String {
+        switch self {
+        case .all: return Strings.statusAll
+        case .completed: return Strings.statusCompleted
+        case .inProgress: return Strings.statusInProgress
+        case .notStarted: return Strings.statusNotStarted
+        }
+    }
+}
+
+// MARK: - Strings
+
+private enum Strings {
+    static let statusAll = NSLocalizedString("monthsList.statusAll", comment: "Status filter menu: every month")
+    static let statusCompleted = NSLocalizedString("monthsList.statusCompleted", comment: "Status filter menu: finished months")
+    static let statusInProgress = NSLocalizedString("monthsList.statusInProgress", comment: "Status filter menu: months in progress")
+    static let statusNotStarted = NSLocalizedString("monthsList.statusNotStarted", comment: "Status filter menu: months not started")
 }

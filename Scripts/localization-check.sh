@@ -1,7 +1,8 @@
 #!/bin/bash
 # Fails the build when an NSLocalizedString key is badly formed or missing from Localizable.xcstrings, or when a
-# catalog entry isn't fully translated (every language the catalog holds, state "translated").
-# Localizable.xcstrings is the source of every string: edit it in Xcode (or have the Xcode agent fill it in).
+# catalog entry isn't fully translated (every language the catalog holds, state "translated"), in Localizable.xcstrings
+# or in Purgio/Resources/InfoPlist.xcstrings (the permission prompts and the app's name).
+# The catalogs are the source of every string: edit them in Xcode (or have the Xcode agent fill them in).
 # Runs as the "Localization check" build phase of the Purgio target, before Sources.
 # Usage: Scripts/localization-check.sh   (from anywhere; paths resolve from the repo root)
 
@@ -11,6 +12,7 @@ ROOT="${SRCROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 cd "$ROOT"
 
 CATALOG="Localizable.xcstrings"
+INFO_PLIST_CATALOG="Purgio/Resources/InfoPlist.xcstrings"
 
 # Keys used only by #Preview code that have no catalog entry yet. Previews show the raw key; that's fine.
 # Remove a key from here once it gets an entry. Never allowlist a key shown in the shipping UI.
@@ -31,33 +33,36 @@ find Purgio StorageAnalysisWidget -name '*.swift' -type f -print0 \
         print "$ARGV:$line:$key\n";
       }' > "$TMP/uses.txt"
 
-# Catalog keys, and one line per entry that isn't fully translated ("key: problem").
-python3 - "$CATALOG" "$TMP/keys.txt" "$TMP/untranslated.txt" <<'PY'
+# Localizable.xcstrings' keys, and one "path: key: problem" line per entry of either catalog that isn't fully translated.
+python3 - "$TMP/keys.txt" "$TMP/untranslated.txt" "$CATALOG" "$INFO_PLIST_CATALOG" <<'PY'
 import json, sys
-catalog = json.load(open(sys.argv[1], encoding="utf-8"))
-strings = catalog.get("strings", {})
-languages = {catalog.get("sourceLanguage", "en")}
-for entry in strings.values():
-    languages.update(entry.get("localizations", {}).keys())
+keys_out, problems_out, paths = sys.argv[1], sys.argv[2], sys.argv[3:]
 problems = []
-for key in sorted(strings):
-    locs = strings[key].get("localizations", {})
-    for lang in sorted(languages):
-        loc = locs.get(lang)
-        if loc is None:
-            problems.append(f"{key}: no {lang} value"); continue
-        units = []
-        if "stringUnit" in loc:
-            units.append(("", loc["stringUnit"]))
-        for kind, cases in loc.get("variations", {}).items():
-            units += [(f" ({kind} {case})", v.get("stringUnit", {})) for case, v in cases.items()]
-        if not units:
-            problems.append(f"{key}: no {lang} value")
-        for label, unit in units:
-            if unit.get("state") != "translated" or not unit.get("value"):
-                problems.append(f"{key}: {lang}{label} isn't translated")
-open(sys.argv[2], "w").write("\n".join(sorted(strings)) + "\n")
-open(sys.argv[3], "w").write("".join(p + "\n" for p in problems))
+for index, path in enumerate(paths):
+    catalog = json.load(open(path, encoding="utf-8"))
+    strings = catalog.get("strings", {})
+    if index == 0:
+        open(keys_out, "w").write("\n".join(sorted(strings)) + "\n")
+    languages = {catalog.get("sourceLanguage", "en")}
+    for entry in strings.values():
+        languages.update(entry.get("localizations", {}).keys())
+    for key in sorted(strings):
+        locs = strings[key].get("localizations", {})
+        for lang in sorted(languages):
+            loc = locs.get(lang)
+            if loc is None:
+                problems.append(f"{path}: {key}: no {lang} value"); continue
+            units = []
+            if "stringUnit" in loc:
+                units.append(("", loc["stringUnit"]))
+            for kind, cases in loc.get("variations", {}).items():
+                units += [(f" ({kind} {case})", v.get("stringUnit", {})) for case, v in cases.items()]
+            if not units:
+                problems.append(f"{path}: {key}: no {lang} value")
+            for label, unit in units:
+                if unit.get("state") != "translated" or not unit.get("value"):
+                    problems.append(f"{path}: {key}: {lang}{label} isn't translated")
+open(problems_out, "w").write("".join(p + "\n" for p in problems))
 PY
 sort -u "$TMP/keys.txt" -o "$TMP/keys.txt"
 printf '%s\n' "${ALLOWLIST[@]}" | sort -u > "$TMP/allow.txt"
@@ -79,7 +84,7 @@ done < "$TMP/uses.txt"
 
 while IFS= read -r problem; do
   [ -z "$problem" ] && continue
-  echo "$ROOT/$CATALOG: error: $problem. Translate a language completely or not at all."
+  echo "$ROOT/${problem%%: *}: error: ${problem#*: }. Translate a language completely or not at all."
   errors=$((errors + 1))
 done < "$TMP/untranslated.txt"
 

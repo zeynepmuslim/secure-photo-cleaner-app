@@ -8,6 +8,23 @@
 import ActivityKit
 import UIKit
 
+// MARK: - Strings
+
+/// The Live Activity's status line. The app builds it, so it's in the app's language when the activity updates.
+private enum Strings {
+    static let starting = NSLocalizedString("widget.statusStarting", comment: "Live Activity status: the scan is starting")
+    static let complete = NSLocalizedString("widget.statusComplete", comment: "Live Activity status: the scan finished")
+    static let paused = NSLocalizedString("widget.statusPaused", comment: "Live Activity status: the scan is paused")
+    static func photos(processed: Int, total: Int) -> String {
+        String(format: NSLocalizedString(
+            "widget.statusPhotos", comment: "Live Activity status: photos scanned so far of all photos"), processed, total)
+    }
+    static func videos(processed: Int, total: Int) -> String {
+        String(format: NSLocalizedString(
+            "widget.statusVideos", comment: "Live Activity status: videos scanned so far of all videos"), processed, total)
+    }
+}
+
 extension StorageAnalysisManager {
 
     func cleanupStaleActivities() {
@@ -57,7 +74,7 @@ extension StorageAnalysisManager {
                 analyzedCount: currentProgress?.photosProcessedCount ?? 0,
                 totalCount: currentProgress?.photosTotalCount ?? 0,
                 phase: .photos,
-                statusMessage: "Starting analysis...",
+                statusMessage: Strings.starting,
                 progress: currentProgress?.overallProgress ?? 0,
                 bytesAnalyzed: (currentProgress?.photosBytes ?? 0) + (currentProgress?.videosBytes ?? 0)
             )
@@ -87,11 +104,11 @@ extension StorageAnalysisManager {
         let statusMessage: String
         switch phase {
         case .photos:
-            statusMessage = "Analyzing photos... (\(progress.photosProcessedCount)/\(progress.photosTotalCount))"
+            statusMessage = Strings.photos(processed: progress.photosProcessedCount, total: progress.photosTotalCount)
         case .videos:
-            statusMessage = "Analyzing videos... (\(progress.videosProcessedCount)/\(progress.videosTotalCount))"
+            statusMessage = Strings.videos(processed: progress.videosProcessedCount, total: progress.videosTotalCount)
         case .complete:
-            statusMessage = "Analysis complete"
+            statusMessage = Strings.complete
         }
 
         let updatedState = StorageAnalysisAttributes.ContentState(
@@ -126,7 +143,7 @@ extension StorageAnalysisManager {
             analyzedCount: photosProcessed + videosProcessed,
             totalCount: photosTotal + videosTotal,
             phase: .complete,
-            statusMessage: showComplete ? "Analysis completed" : "Analysis paused",
+            statusMessage: showComplete ? Strings.complete : Strings.paused,
             progress: showComplete ? 1.0 : (currentProgress?.overallProgress ?? 0),
             bytesAnalyzed: (currentProgress?.photosBytes ?? 0) + (currentProgress?.videosBytes ?? 0)
         )
@@ -169,7 +186,7 @@ extension StorageAnalysisManager {
             analyzedCount: (currentProgress?.photosProcessedCount ?? 0) + (currentProgress?.videosProcessedCount ?? 0),
             totalCount: (currentProgress?.photosTotalCount ?? 0) + (currentProgress?.videosTotalCount ?? 0),
             phase: .complete,
-            statusMessage: "Analysis paused",
+            statusMessage: Strings.paused,
             progress: currentProgress?.overallProgress ?? 0,
             bytesAnalyzed: (currentProgress?.photosBytes ?? 0) + (currentProgress?.videosBytes ?? 0)
         )

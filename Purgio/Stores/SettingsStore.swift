@@ -24,6 +24,7 @@ final class SettingsStore {
     private let reminderWeekdaysKey = "reminderWeekdays"
     private let reminderMonthDayKey = "reminderMonthDay"
     private let tablePoseControlsLayoutKey = "tablePoseControlsLayout"
+    private let willBeStoredAlbumIdentifierKey = "willBeStoredAlbumIdentifier"
 
     private convenience init() {
         self.init(defaults: .standard)
@@ -106,6 +107,13 @@ final class SettingsStore {
     var hasShownStoreTutorial: Bool {
         get { defaults.bool(forKey: hasShownStoreTutorialKey) }
         set { defaults.set(newValue, forKey: hasShownStoreTutorialKey) }
+    }
+
+    /// The PhotoKit local identifier of the "Will Be Stored" album, once found or created. The album is looked up by
+    /// it first, so a renamed album or a change of app language never leads to a second album.
+    var willBeStoredAlbumIdentifier: String? {
+        get { defaults.string(forKey: willBeStoredAlbumIdentifierKey) }
+        set { defaults.set(newValue, forKey: willBeStoredAlbumIdentifierKey) }
     }
 
     // MARK: - iPhone Duo Table Pose

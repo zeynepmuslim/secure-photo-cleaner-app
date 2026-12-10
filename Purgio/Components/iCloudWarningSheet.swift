@@ -7,6 +7,12 @@
 
 import UIKit
 
+// MARK: - Strings
+
+private enum Strings {
+    static let skip = NSLocalizedString("iCloudWarning.skip", comment: "Skip button: keeps this iCloud photo and moves on")
+}
+
 enum MediaType {
     case photo
     case video
@@ -235,7 +241,7 @@ final class iCloudWarningSheet: UIViewController {
             iconImageView.image = UIImage(systemName: "exclamationmark.icloud", withConfiguration: iconConfig)
             iconImageView.tintColor = .systemOrange
             skipThisOneButton.configure(
-                title: "Skip",
+                title: Strings.skip,
                 systemImage: "chevron.right.2",
                 style: .regular,
                 backgroundColor: .secondarySystemFill,

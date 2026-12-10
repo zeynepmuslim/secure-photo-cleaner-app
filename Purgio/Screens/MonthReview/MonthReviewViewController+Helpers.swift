@@ -8,6 +8,13 @@
 import Photos
 import UIKit
 
+// MARK: - Strings
+
+private enum Strings {
+    static let internetEnabled = NSLocalizedString(
+        "monthReview.internetEnabled", comment: "Short confirmation after turning on internet access from the deck")
+}
+
 extension MonthReviewViewController {
 
     // MARK: - Year Session Title
@@ -122,7 +129,7 @@ extension MonthReviewViewController {
 
     func showInternetEnabledConfirmation() {
         let alert = UIAlertController(
-            title: nil, message: "Internet access enabled. iCloud photos will download.", preferredStyle: .alert)
+            title: nil, message: Strings.internetEnabled, preferredStyle: .alert)
         present(alert, animated: true)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
             alert.dismiss(animated: true)

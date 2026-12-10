@@ -472,8 +472,8 @@
 				INFOPLIST_FILE = Purgio/Application/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Purgio;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Allow deletion of photos you choose to remove from the delete bin.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Allow access to your photo library so you can review and clean up photos by month.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Purgio adds the photos you swipe up to the \U201cWill Be Stored\U201d album.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Purgio shows your photos and videos month by month so you can decide what to keep. Nothing leaves your iPhone.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
@@ -512,8 +512,8 @@
 				INFOPLIST_FILE = Purgio/Application/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Purgio;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Allow deletion of photos you choose to remove from the delete bin.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Allow access to your photo library so you can review and clean up photos by month.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Purgio adds the photos you swipe up to the \U201cWill Be Stored\U201d album.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Purgio shows your photos and videos month by month so you can decide what to keep. Nothing leaves your iPhone.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;

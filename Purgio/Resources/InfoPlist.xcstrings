@@ -4,6 +4,12 @@
     "CFBundleDisplayName" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Purgio"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -11,6 +17,12 @@
           }
         },
         "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Purgio"
+          }
+        },
+        "fr" : {
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Purgio"
@@ -27,6 +39,12 @@
     "NSPhotoLibraryAddUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Purgio fügt die Fotos, die du nach oben streichst, dem Album „Zu sichern“ hinzu."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37,6 +55,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Purgio añade las fotos que deslizas hacia arriba al álbum “Por guardar”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Purgio ajoute les photos que vous balayez vers le haut à l’album « À stocker »."
           }
         },
         "tr" : {
@@ -50,6 +74,12 @@
     "NSPhotoLibraryUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Purgio zeigt dir deine Fotos und Videos Monat für Monat, damit du entscheiden kannst, was du behältst. Nichts verlässt dein iPhone."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -60,6 +90,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Purgio te muestra tus fotos y vídeos mes a mes para que decidas qué conservar. Nada sale de tu iPhone."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Purgio affiche vos photos et vidéos mois par mois pour que vous choisissiez quoi garder. Rien ne quitte votre iPhone."
           }
         },
         "tr" : {

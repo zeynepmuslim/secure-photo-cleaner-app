@@ -101,7 +101,7 @@ Declare each name as a `Notification.Name` extension next to its owner, with the
 | `UIGraphicsBeginImageContext*` | `UIGraphicsImageRenderer` |
 | `PHPickerViewController` to grow limited access | `PHPhotoLibrary.shared().presentLimitedLibraryPicker(from:completionHandler:)` |
 | `String(localized:)` | `NSLocalizedString("<screen>.<key>", comment:)` |
-| Hand edits to `Localizable.xcstrings` | `Localization/translations.csv` |
+| Xcode string extraction (`SWIFT_EMIT_LOC_STRINGS = YES`), keys that aren't routes | A dotted-route key added to `Localizable.xcstrings` in every language |
 | Networking (`URLSession` requests), third-party SDKs/packages, analytics | Nothing. The app is offline by design |
 | Combine / `ObservableObject` / `@Published` in new code | Closures, NotificationCenter, async/await. `TipJarManager` + `TipJarViewController` are the legacy exception |
 | `UIColor(named:)` | Generated asset symbols (`.textPrimary`) |
@@ -931,19 +931,14 @@ Everything stays on the device until the user sends it; Mail sends it, so the ap
 ## Localization
 
 English is the source; Turkish is translated in full. **Translate a language completely or not at all.**
-- **Source of truth:** `Localization/translations.csv`.
-  - Semicolon-delimited, header `DEV_KEY;en;tr;en_one;en_other;tr_one;tr_other`, about 424 keys.
-  - **Never edit `Localizable.xcstrings` by hand.**
-- **Build phase:** "Generate Localizable.xcstrings" runs `Localization/csv_to_xcstrings.py` and **overwrites** the root `Localizable.xcstrings`.
-  - Every entry is written as `extractionState: manual`, `state: translated`, and a literal `\n` becomes a newline.
-  - The output is byte-for-byte what Xcode saves (keys sorted case-insensitively, `"key" : value`, no trailing newline), and the file is written only when its content changes, so neither a build nor opening it in Xcode leaves a diff.
-  - The phase runs **before** Sources and Resources, so a CSV change is in the same build.
-  - String extraction is off (`SWIFT_EMIT_LOC_STRINGS = NO` for the project, the app and the widget): Xcode must not add keys of its own (`"state" : "new"` entries). Every key comes from the CSV.
-  - It writes into `SRCROOT`, which is why the app target has `ENABLE_USER_SCRIPT_SANDBOXING = NO`.
-  - To regenerate by hand: `python3 Localization/csv_to_xcstrings.py --csv Localization/translations.csv --output Localizable.xcstrings`.
+- **Source of truth:** the String Catalog `Localizable.xcstrings` at the repo root (about 600 keys). Edit it in Xcode's String Catalog editor, or have the Xcode agent add and translate entries: they go straight into the catalog, and no build step rewrites it. There is no CSV any more.
+  - Every entry is `extractionState: manual` and every unit `state: translated`. "Needs Review" or "New" fails the build.
+  - String extraction is off (`SWIFT_EMIT_LOC_STRINGS = NO` for the project, the app and the widget): keys are routes, so Xcode would add entries whose English text is the key (`"state" : "new"`). Every key is added to the catalog on purpose.
+  - The app target keeps `ENABLE_USER_SCRIPT_SANDBOXING = NO` because the check scripts read the whole source tree from `SRCROOT`.
+  - Wrong translations are reported through the GitHub issue form `.github/ISSUE_TEMPLATE/translation.yml` (label `translation`) or by email; the README links both.
 - **Keys:** `<screenOrFeature>.<camelCaseKey>`, e.g. `deleteBin.binCountTitle`, `storageAnalysis.saved`, `notification.title.binHasItems`, `widget.scanningPhotos`, `common.cancel`.
   - Keys belong to the screen they appear on. Use `common.*` (`CommonStrings`) only for genuinely shared UI.
-  - Never change an existing `DEV_KEY`.
+  - Never change an existing key.
 - **Call sites:** each file declares a `// MARK: - Strings` `private enum Strings` with `static let x = NSLocalizedString("<screen>.<key>", comment: "…")`.
   - **Formatted strings** are `static func`s:
     ```swift
@@ -952,19 +947,20 @@ English is the source; Turkish is translated in full. **Translate a language com
     }
     ```
   - **Shared strings** alias `CommonStrings` (`Purgio/Others/Constants.swift`: `remove`, `cancel`, `delete`, `ok`, `keep`, `store`).
-- **Plurals:** leave the plain `en` / `tr` columns empty and fill `en_one` / `en_other` / `tr_one` / `tr_other`.
+- **Plurals:** a plural variation (Vary by Plural) in every language, at least `one` and `other`, and no plain value beside it.
   - Call with `String.localizedStringWithFormat(NSLocalizedString(key, comment: ""), count)`.
   - Never build "1 photos".
 - **Format specifiers:** `%@`, `%d`, `%lld`. Use positional specifiers (`%1$d`, `%2$@`) when word order differs between languages.
-- **Adding a string:** add the CSV row with `en` and `tr` in the same change.
+- **Adding a string:** add the key to `Localizable.xcstrings` with `en` and `tr` (every language the catalog has) in the same change.
 - **Byte sizes:** `Int64.formattedBytes()` (`ByteCountFormatter`, `.file`).
 - **Check:** `Scripts/localization-check.sh` runs as the **Localization check** build phase, before Sources. It fails the build when:
   - an `NSLocalizedString` literal key isn't a dotted route
-  - a key is missing from the CSV
+  - a key is missing from `Localizable.xcstrings`
+  - any catalog entry lacks a language the catalog holds, or has a unit that is empty or not `translated`
 
-  Interpolated keys (`"notification.fallback\(i)"`) are skipped. Keys used only by previews and not yet in the CSV are listed in its `ALLOWLIST`; never allowlist a key the shipping UI shows.
+  Interpolated keys (`"notification.fallback\(i)"`) are skipped. Keys used only by previews and not yet in the catalog are listed in its `ALLOWLIST`; never allowlist a key the shipping UI shows.
 - **Info.plist:** the permission strings (`NSPhotoLibraryUsageDescription`, `NSPhotoLibraryAddUsageDescription`) are English-only `INFOPLIST_KEY_*` build settings. No `InfoPlist.xcstrings` exists yet.
-- **Adding a language:** see `Docs/Developer-Localization-Guide.md`. Add it in Xcode (Project → Info → Localizations), then add its CSV columns.
+- **Adding a language:** see `Docs/Developer-Localization-Guide.md`. Add it in Xcode (Project → Info → Localizations), then translate every catalog entry (the Xcode agent can); a half-translated language fails the build.
 
 ## DEBUG-only code
 
@@ -1017,8 +1013,8 @@ These are real behaviors today. Don't build on them, and fix them only when aske
   - `chunkSize = 500` is declared twice.
   - `cancelAnalysis()` and `performBasicOnlyAnalysis()` have no callers.
 - **Cancelling a filter scan doesn't stop the work.** `PhotoProcessor`'s streams run in an inner `Task` that nobody cancels (no `onTermination`), so after Cancel on the loading screen the scan runs to its end unseen.
-- **Unused storage title strings** since every storage surface took the shared `common.storageTitle` (rows kept in the CSV): `storageLite.storage`, `storageSheet.title`, `settings.storageCardTitle`, `settings.storageAnalysis`.
-- **Unused `processing.*` strings** since the loading screen's redesign (rows kept in the CSV): `analyzingFileSizes`, `calculating`, `estimateRemaining`, `initializingDetector`, `loadingPhotos`, `scanningFaces`, `warmingUp`.
+- **Unused storage title strings** since every storage surface took the shared `common.storageTitle` (entries kept in the catalog): `storageLite.storage`, `storageSheet.title`, `settings.storageCardTitle`, `settings.storageAnalysis`.
+- **Unused `processing.*` strings** since the loading screen's redesign (entries kept in the catalog): `analyzingFileSizes`, `calculating`, `estimateRemaining`, `initializingDetector`, `loadingPhotos`, `scanningFaces`, `warmingUp`.
 - **Every store falls back to `NSTemporaryDirectory()`** when Documents is unavailable (`StoragePaths.documents`).
 - **`SimilarPhotosViewController`** uses the legacy `PHPhotoLibrary.authorizationStatus()` without `.readWrite`.
 - **`MonthStatItemView`'s previews** sit outside `#if DEBUG`.
@@ -1046,11 +1042,10 @@ These are real behaviors today. Don't build on them, and fix them only when aske
   - **App target build phases, in order:**
     1. Forbidden API check
     2. Localization check
-    3. Generate Localizable.xcstrings
-    4. Sources
-    5. Frameworks
-    6. Resources
-    7. Embed Foundation Extensions
+    3. Sources
+    4. Frameworks
+    5. Resources
+    6. Embed Foundation Extensions
 - **`xcode-select` may point at CommandLineTools.** Build with the installed Xcode (`/Applications/Xcode.app`, or `/Applications/Xcode-beta.app` where that's the one installed; it needs the iOS 27.1+ SDK for the Duo APIs):
   ```sh
   DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \

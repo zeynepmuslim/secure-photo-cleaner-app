@@ -34,7 +34,9 @@
 
 Ships in English and Turkish, for now.
 
-For adding a new language or updating existing translations, see the [Purgio Developer Localization Guide](Docs/Developer-Localization-Guide.md).
+Spotted a wrong or awkward translation? [Open a translation issue](https://github.com/zeynepmuslim/secure-photo-cleaner-app/issues/new?template=translation.yml) or [send an email](mailto:zeynep.muslim@icloud.com).
+
+For adding a new language or changing translations in the code, see the [Purgio Developer Localization Guide](Docs/Developer-Localization-Guide.md).
 
 ## Stack
 

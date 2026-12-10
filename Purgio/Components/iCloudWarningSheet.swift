@@ -11,18 +11,13 @@ import UIKit
 
 private enum Strings {
     static let skip = NSLocalizedString("iCloudWarning.skip", comment: "Skip button: keeps this iCloud photo and moves on")
+    static let enableInternetAccess = NSLocalizedString("iCloudWarning.enableInternetAccess", comment: "Button: turns on the app's internet access so iCloud photos can download")
+    static let continueWithPreview = NSLocalizedString("iCloudWarning.continueWithPreview", comment: "Button: keeps reviewing iCloud photos in lower quality, without internet")
 }
 
 enum MediaType {
     case photo
     case video
-
-    var displayName: String {
-        switch self {
-        case .photo: return NSLocalizedString("mediaType.photo", comment: "Photo media type name")
-        case .video: return NSLocalizedString("mediaType.video", comment: "Video media type name")
-        }
-    }
 }
 
 enum iCloudWarningType {
@@ -34,7 +29,13 @@ enum iCloudWarningType {
         case .initial:
             return NSLocalizedString("iCloudWarning.viewingLowQuality", comment: "Viewing in low quality title")
         case .perCard(let mediaType):
-            return String(format: NSLocalizedString("iCloudWarning.mediaUnavailable", comment: "Media unavailable title, e.g. 'Photo Unavailable'"), mediaType.displayName)
+            // Separate photo and video titles: in some languages the rest of the title agrees with the noun.
+            switch mediaType {
+            case .photo:
+                return NSLocalizedString("iCloudWarning.photoUnavailable", comment: "Title of the sheet for an iCloud photo that can't be shown")
+            case .video:
+                return NSLocalizedString("iCloudWarning.videoUnavailable", comment: "Title of the sheet for an iCloud video that can't be shown")
+            }
         }
     }
 
@@ -119,7 +120,7 @@ final class iCloudWarningSheet: UIViewController {
 
     private lazy var enableInternetButton: DynamicGlassButton = {
         createActionButton(
-            title: "Enable Internet Access",
+            title: Strings.enableInternetAccess,
             icon: "network",
             color: .systemBlue,
             isPrimary: true
@@ -128,7 +129,7 @@ final class iCloudWarningSheet: UIViewController {
 
     private lazy var skipThisOneButton: DynamicGlassButton = {
         createActionButton(
-            title: "Skip This One",
+            title: Strings.skip,
             icon: "chevron.right.2",
             color: .systemGray,
             isPrimary: false
@@ -137,7 +138,7 @@ final class iCloudWarningSheet: UIViewController {
 
     private lazy var continueOfflineButton: DynamicGlassButton = {
         createActionButton(
-            title: "Continue with Preview",
+            title: Strings.continueWithPreview,
             icon: "chevron.right",
             color: .systemGray,
             isPrimary: false

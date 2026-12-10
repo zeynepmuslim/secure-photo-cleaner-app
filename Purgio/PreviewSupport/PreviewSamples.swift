@@ -190,7 +190,7 @@ private enum Strings {
     static let continueWhereLeftOff = NSLocalizedString("dashboard.continueWhereLeftOff", comment: "")
 
     static func itemsCleaned(count: Int, saved: String) -> String {
-        String(format: NSLocalizedString("analytics.itemsCleaned", comment: ""), count, saved)
+        String.localizedStringWithFormat(NSLocalizedString("analytics.itemsCleaned", comment: ""), count, saved)
     }
 
     static func continueMonth(_ month: String) -> String {

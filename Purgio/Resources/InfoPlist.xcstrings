@@ -10,6 +10,12 @@
             "value" : "Purgio"
           }
         },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Purgio"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -27,6 +33,12 @@
             "value" : "Purgio adds the photos you swipe up to the “Will Be Stored” album."
           }
         },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Purgio añade las fotos que deslizas hacia arriba al álbum “Por guardar”."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -42,6 +54,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purgio shows your photos and videos month by month so you can decide what to keep. Nothing leaves your iPhone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Purgio te muestra tus fotos y vídeos mes a mes para que decidas qué conservar. Nada sale de tu iPhone."
           }
         },
         "tr" : {

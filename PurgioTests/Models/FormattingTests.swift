@@ -49,6 +49,29 @@ struct FormattingTests {
         #expect(Int64(3_000_000_000).formattedBytes().contains("GB"))
     }
 
+    @Test func formattedBytesKeepsTrailingZeros() {
+        // 476.50 GB beside 494.38 GB: both keep two fraction digits.
+        let padded = Int64(476_500_000_000).formattedBytes(allowedUnits: [.useGB])
+        #expect(padded.contains("476,50") || padded.contains("476.50"))
+    }
+
+    @Test func formattedBytesWritesZeroAsANumber() {
+        #expect(Int64(0).formattedBytes().first?.isNumber == true)
+    }
+
+    @Test func savedSizesUseTheSharedByteFormat() {
+        // Analytics and the impact card once printed "3.17 GB" by hand, ignoring the language's decimal separator.
+        let bytes: Int64 = 3_400_000_000
+        let data = DashboardCardManager.AnalyticsData(
+            photosReviewed: 0, photosDeleted: 0, videosReviewed: 0, videosDeleted: 0, totalSavedBytes: bytes)
+        #expect(data.formattedTotalSaved == bytes.formattedBytes())
+
+        let directory = TemporaryDirectory()
+        let stats = StatsStore(directory: directory.url)
+        stats.recordDeletion(for: .image, bytes: bytes)
+        #expect(stats.formattedSpaceSaved() == bytes.formattedBytes())
+    }
+
     @MainActor
     @Test func binSlotIsAtLeastTheCompactWidth() {
         #expect(FloatingBinButton.slotWidth(forCount: 0) >= GeneralConstants.BinSlot.compactWidth)

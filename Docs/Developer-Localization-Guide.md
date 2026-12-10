@@ -26,7 +26,7 @@ No files needed: [open a translation issue](https://github.com/zeynepmuslim/secu
 ## Adding a String
 
 1. Use it in code with a dotted-route key: `NSLocalizedString("<screen>.<camelCaseKey>", comment: "…")`.
-2. Add the key to `Localizable.xcstrings` with a value in **every** language the catalog has (today `en` and `tr`), each marked translated. String extraction is off on purpose (keys are routes, so Xcode would add entries whose English text is the key), so new keys don't appear on their own: add them by hand or ask the Xcode agent to add and translate them.
+2. Add the key to `Localizable.xcstrings` with a value in **every** language the catalog has (today `en`, `tr` and `es`), each marked translated (the Xcode agent saves its translations as machine translated, which is accepted too; mark them translated once someone has reviewed them). String extraction is off on purpose (keys are routes, so Xcode would add entries whose English text is the key), so new keys don't appear on their own: add them by hand or ask the Xcode agent to add and translate them.
 3. Build: a key used in code but missing from the catalog, or left untranslated in any language, fails the build.
 
 ## Adding a New Language
@@ -49,7 +49,7 @@ No files needed: [open a translation issue](https://github.com/zeynepmuslim/secu
   ```
   `%1$d` is the first argument (the number), `%2$@` the second (text), so the sentence order can change freely.
 - Counts use plural variations (Xcode: right-click the value → **Vary by Plural**), never "1 photos".
-- Every value is marked translated; "Needs Review" or "New" fails the build.
+- Every value is marked translated or machine translated; "Needs Review" or "New" fails the build.
 
 ## What Checks It
 

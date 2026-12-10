@@ -8,6 +8,17 @@
 import Photos
 import UIKit
 
+// MARK: - Strings
+
+private enum Strings {
+    static let continueWhereLeftOff = NSLocalizedString("dashboard.continueWhereLeftOff", comment: "Continue where you left off card title")
+    static let yourImpact = NSLocalizedString("dashboard.yourImpact", comment: "Your impact card title")
+    static let startReviewingImpact = NSLocalizedString("dashboard.startReviewingImpact", comment: "Empty impact card subtitle")
+    static func cleanedUpFallback(count: Int, saved: String) -> String {
+        String.localizedStringWithFormat(NSLocalizedString("dashboard.cleanedUpFallback", comment: "Fallback analytics subtitle, e.g. 'You cleaned up 120 items, freeing 3.2 GB of space.'"), count, saved)
+    }
+}
+
 final class DashboardCardManager {
     static let shared = DashboardCardManager()
 
@@ -133,16 +144,7 @@ final class DashboardCardManager {
         var totalDeleted: Int { photosDeleted + videosDeleted }
 
         var formattedTotalSaved: String {
-            let gb = Double(totalSavedBytes) / 1_073_741_824.0
-            let mb = Double(totalSavedBytes) / 1_048_576.0
-
-            if gb >= 1.0 {
-                return String(format: "%.2f GB", gb)
-            } else if mb >= 0.1 {
-                return String(format: "%.1f MB", mb)
-            } else {
-                return "0 MB"
-            }
+            totalSavedBytes.formattedBytes()
         }
 
         static let empty = AnalyticsData(
@@ -238,7 +240,7 @@ final class DashboardCardManager {
         }
 
         return DashboardCardContent.motivation(
-            title: NSLocalizedString("dashboard.continueWhereLeftOff", comment: "Continue where you left off card title"),
+            title: Strings.continueWhereLeftOff,
             subtitle: inProgress.formattedProgress,
             action: .resumeMonth(monthKey: inProgress.monthKey, mediaType: inProgress.mediaType)
         )
@@ -293,8 +295,8 @@ final class DashboardCardManager {
         let context = await getGalleryContext()
         if data.totalReviewed == 0 {
             return DashboardCardContent.analytics(
-                title: NSLocalizedString("dashboard.yourImpact", comment: "Your impact card title"),
-                subtitle: NSLocalizedString("dashboard.startReviewingImpact", comment: "Empty impact card subtitle"),
+                title: Strings.yourImpact,
+                subtitle: Strings.startReviewingImpact,
                 action: .browsePhotos
             )
         }
@@ -305,12 +307,12 @@ final class DashboardCardManager {
 
         let subtitle =
             AnalyticsTemplate.generate(from: data)
-            ?? String(format: NSLocalizedString("dashboard.cleanedUpFallback", comment: "Fallback analytics subtitle, e.g. 'You cleaned up 120 items, freeing 3.2 GB of space.'"), data.totalDeleted, data.formattedTotalSaved)
+            ?? Strings.cleanedUpFallback(count: data.totalDeleted, saved: data.formattedTotalSaved)
 
         let action = suggestNextAction(from: context, analytics: data)
 
         return DashboardCardContent.analytics(
-            title: NSLocalizedString("dashboard.yourImpact", comment: "Your impact card title"),
+            title: Strings.yourImpact,
             subtitle: subtitle,
             action: action
         )

@@ -97,9 +97,14 @@ struct LocalizationCatalogTests {
             .completenessProblems(languages: languages).isEmpty)
         #expect(entry(["en": .init(plural: ["one": done, "other": done]), "tr": .init(plural: ["one": done, "other": done])])
             .completenessProblems(languages: languages).isEmpty)
-        // A language missing, a unit not translated or empty, a plural without "other", both shapes at once.
+        // The Xcode agent's translations ("machine_translated") count as done.
+        #expect(entry(["en": .init(unit: done), "tr": .init(unit: CatalogUnit(value: "x", state: "machine_translated"))])
+            .completenessProblems(languages: languages).isEmpty)
+        // A language missing, a unit not translated or empty, a "needs_review" unit, a plural without "other", both shapes at once.
         #expect(!entry(["en": .init(unit: done)]).completenessProblems(languages: languages).isEmpty)
         #expect(!entry(["en": .init(unit: done), "tr": .init(unit: CatalogUnit(value: "x", state: "new"))])
+            .completenessProblems(languages: languages).isEmpty)
+        #expect(!entry(["en": .init(unit: done), "tr": .init(unit: CatalogUnit(value: "x", state: "needs_review"))])
             .completenessProblems(languages: languages).isEmpty)
         #expect(!entry(["en": .init(unit: done), "tr": .init(unit: CatalogUnit(value: "", state: "translated"))])
             .completenessProblems(languages: languages).isEmpty)
@@ -119,8 +124,18 @@ struct LocalizationCatalogTests {
         let bad = CatalogEntry(key: "x.y", localizations: [
             "en": english, "tr": .init(plural: ["one": unit("%d öğe"), "other": unit("%lld öğe")]),
         ])
+        // "one" and "zero" may leave the number out; "other" may not.
+        let spelledOut = CatalogEntry(key: "x.y", localizations: [
+            "en": english, "es": .init(plural: ["one": unit("el elemento"), "zero": unit("ningún elemento"),
+                                                "other": unit("%lld elementos")]),
+        ])
+        let otherWithoutCount = CatalogEntry(key: "x.y", localizations: [
+            "en": english, "es": .init(plural: ["one": unit("%lld elemento"), "other": unit("los elementos")]),
+        ])
         #expect(good.specifierMismatches(reference: "en").isEmpty)
         #expect(bad.specifierMismatches(reference: "en").count == 1)
+        #expect(spelledOut.specifierMismatches(reference: "en").isEmpty)
+        #expect(otherWithoutCount.specifierMismatches(reference: "en").count == 1)
     }
 
     @Test func dottedRoutes() {
@@ -259,11 +274,14 @@ private struct CatalogLocalization {
 }
 
 private struct CatalogEntry {
+    /// Translated by hand, or by the Xcode agent (saved as machine translated until someone marks it reviewed).
+    static let acceptedStates: Set<String> = ["translated", "machine_translated"]
+
     let key: String
     let localizations: [String: CatalogLocalization]
 
     /// Each language has exactly one shape (a plain unit, or plurals with at least `one` and `other`), and every unit
-    /// is translated and non-empty.
+    /// is translated (by hand or by the Xcode agent: "translated" or "machine_translated") and non-empty.
     func completenessProblems(languages: Set<String>) -> [String] {
         languages.sorted().flatMap { language -> [String] in
             guard let localization = localizations[language] else { return ["no \(language) value"] }
@@ -279,7 +297,7 @@ private struct CatalogEntry {
             for (label, unit) in localization.labeledUnits {
                 if unit.value.isEmpty {
                     problems.append("\(language)\(label) is empty")
-                } else if unit.state != "translated" {
+                } else if !Self.acceptedStates.contains(unit.state) {
                     problems.append("\(language)\(label) is \"\(unit.state)\", not translated")
                 }
             }
@@ -298,7 +316,10 @@ private struct CatalogEntry {
                 let name = other + label
                 guard name != referenceLabel, !unit.value.isEmpty else { return nil }
                 let actual = FormatSignature(unit.value)
-                return actual == expected ? nil : "\(referenceLabel) has \(expected), \(name) has \(actual)"
+                // A plural case that names a single count ("one", "zero") may spell it out instead ("the item you
+                // picked"); any specifier it does have must still match.
+                let spellsOutCount = label.hasPrefix(" (plural ") && label != " (plural other)" && actual.arguments.isEmpty
+                return actual == expected || spellsOutCount ? nil : "\(referenceLabel) has \(expected), \(name) has \(actual)"
             }
         }
     }

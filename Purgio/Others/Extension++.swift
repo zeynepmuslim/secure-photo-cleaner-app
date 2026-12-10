@@ -68,6 +68,10 @@ extension Int64 {
     private static let byteFormatter: ByteCountFormatter = {
         let f = ByteCountFormatter()
         f.countStyle = .file
+        // Keeps the unit's digit count (476.50 GB, not 476.5 GB) so sizes shown side by side line up.
+        f.zeroPadsFractionDigits = true
+        // "0 KB", not "Zero KB".
+        f.allowsNonnumericFormatting = false
         return f
     }()
 }
@@ -121,5 +125,27 @@ extension UIImage {
     /// For symbols newer than iOS 15: `availableSymbolName("photo.stack", "photo.on.rectangle.angled")`.
     static func availableSymbolName(_ candidates: String...) -> String {
         candidates.first { UIImage(systemName: $0) != nil } ?? candidates.last ?? ""
+    }
+}
+
+// MARK: - Bundle
+
+extension Bundle {
+    /// The languages the app is translated into, named in the app's current language ("English, Spanish and Turkish";
+    /// Turkish "İngilizce, İspanyolca ve Türkçe"), the source language first. Read from the bundle, so a new
+    /// language shows up here without a string change.
+    var appLanguageList: String {
+        let current = Locale(identifier: preferredLocalizations.first ?? "en")
+        let source = developmentLocalization ?? "en"
+        let codes = localizations.filter { $0 != "Base" }
+        func name(_ code: String) -> String {
+            current.localizedString(forLanguageCode: code) ?? code
+        }
+        let ordered = codes.filter { $0 == source }
+            + codes.filter { $0 != source }.sorted { name($0).localizedCompare(name($1)) == .orderedAscending }
+        let formatter = ListFormatter()
+        formatter.locale = current
+        let list = formatter.string(from: ordered.map(name)) ?? ordered.map(name).joined(separator: ", ")
+        return list.prefix(1).capitalized(with: current) + list.dropFirst()
     }
 }

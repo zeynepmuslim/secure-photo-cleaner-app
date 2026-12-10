@@ -128,14 +128,6 @@ final class StatsStore {
         lock.withLock { data.photosDeleted + data.videosDeleted }
     }
 
-    var spaceSavedMB: Double {
-        Double(lock.withLock { data.spaceSavedBytes }) / 1_048_576.0
-    }
-
-    var spaceSavedGB: Double {
-        Double(lock.withLock { data.spaceSavedBytes }) / 1_073_741_824.0
-    }
-
     func recordReview(for mediaType: PHAssetMediaType) {
         lock.withLock {
             switch mediaType {
@@ -197,10 +189,6 @@ final class StatsStore {
     }
 
     func formattedSpaceSaved() -> String {
-        if spaceSavedGB >= 1.0 {
-            return String(format: "%.2f GB", spaceSavedGB)
-        } else {
-            return String(format: "%.1f MB", spaceSavedMB)
-        }
+        spaceSavedBytes.formattedBytes()
     }
 }

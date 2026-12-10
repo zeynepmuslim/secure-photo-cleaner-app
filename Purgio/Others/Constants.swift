@@ -23,6 +23,20 @@ enum CommonStrings {
     // Shared by the month hub and the finished month's split (keys kept from the hub)
     static let keep   = NSLocalizedString("filterCards.keep", comment: "Keep action label")
     static let store  = NSLocalizedString("filterCards.store", comment: "Store action label")
+
+    /// The storage scan's progress line ("Photos… 45%") on Home's card, its sheet and Settings' card. `phase` is the
+    /// raw `AnalysisPhase` from `.storageAnalysisDidUpdateProgress`.
+    static func scanProgress(phase: String, progress: Int) -> String {
+        let name: String
+        switch StorageAnalysisAttributes.AnalysisPhase(rawValue: phase) {
+        case .photos: name = NSLocalizedString("common.scanPhasePhotos", comment: "Storage scan phase: photos")
+        case .videos: name = NSLocalizedString("common.scanPhaseVideos", comment: "Storage scan phase: videos")
+        case .complete, nil: name = NSLocalizedString("common.scanPhaseFinishing", comment: "Storage scan phase: finishing")
+        }
+        return String(format: NSLocalizedString(
+            "common.scanProgress", comment: "Storage scan progress: the phase, then the percent, e.g. 'Photos… 45%'"),
+            name, progress)
+    }
 }
 
 // MARK: - General Constants

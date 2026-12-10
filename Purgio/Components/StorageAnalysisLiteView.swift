@@ -284,7 +284,7 @@ final class StorageAnalysisLiteView: UIView {
 
         func setDebugProgress(phase: String, progress: Int) {
             circularProgress.setProgress(CGFloat(progress) / 100.0)
-            loadingLabel.text = "\(phase.capitalized)... \(progress)%"
+            loadingLabel.text = CommonStrings.scanProgress(phase: phase, progress: progress)
         }
     #endif
 
@@ -434,7 +434,7 @@ final class StorageAnalysisLiteView: UIView {
         if spaceSaved > 0 {
             let savedItem = createLegendItem(
                 color: .storageSavedLabel,
-                text: Strings.savedLabel(formatted: spaceSaved.formattedBytes(allowedUnits: [.useGB, .useMB])),
+                text: Strings.savedLabel(formatted: spaceSaved.formattedBytes()),
                 font: .systemFont(ofSize: 13, weight: .semibold),
                 textColor: .storageSavedLabel
             )
@@ -552,7 +552,7 @@ final class StorageAnalysisLiteView: UIView {
             if spaceSaved > 0 {
                 let savedItem = createLegendItem(
                     color: .storageSavedLabel,
-                    text: Strings.savedLabel(formatted: spaceSaved.formattedBytes(allowedUnits: [.useGB, .useMB])),
+                    text: Strings.savedLabel(formatted: spaceSaved.formattedBytes()),
                     font: .systemFont(ofSize: 13, weight: .semibold),
                     textColor: .storageSavedLabel
                 )
@@ -597,7 +597,7 @@ final class StorageAnalysisLiteView: UIView {
         if spaceSaved > 0 {
             let savedItem = createLegendItem(
                 color: .storageSavedLabel,
-                text: Strings.savedLabel(formatted: spaceSaved.formattedBytes(allowedUnits: [.useGB, .useMB])),
+                text: Strings.savedLabel(formatted: spaceSaved.formattedBytes()),
                 font: .systemFont(ofSize: 13, weight: .semibold),
                 textColor: .storageSavedLabel
             )
@@ -800,7 +800,7 @@ final class StorageAnalysisLiteView: UIView {
             guard let self = self else { return }
 
             self.circularProgress.setProgress(CGFloat(progress) / 100.0)
-            self.loadingLabel.text = "\(phase.capitalized)... \(progress)%"
+            self.loadingLabel.text = CommonStrings.scanProgress(phase: phase, progress: progress)
         }
     }
 }

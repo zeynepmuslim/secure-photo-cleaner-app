@@ -316,6 +316,7 @@
 				en,
 				Base,
 				tr,
+				es,
 			);
 			mainGroup = D71132912F088869006A030E;
 			minimizedProjectReferenceProxies = 1;
@@ -472,7 +473,7 @@
 				INFOPLIST_FILE = Purgio/Application/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Purgio;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Purgio adds the photos you swipe up to the \U201cWill Be Stored\U201d album.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Purgio adds the photos you swipe up to the “Will Be Stored” album.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Purgio shows your photos and videos month by month so you can decide what to keep. Nothing leaves your iPhone.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -512,7 +513,7 @@
 				INFOPLIST_FILE = Purgio/Application/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Purgio;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Purgio adds the photos you swipe up to the \U201cWill Be Stored\U201d album.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Purgio adds the photos you swipe up to the “Will Be Stored” album.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Purgio shows your photos and videos month by month so you can decide what to keep. Nothing leaves your iPhone.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

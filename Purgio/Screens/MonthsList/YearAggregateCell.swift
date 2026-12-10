@@ -8,6 +8,14 @@
 import Photos
 import UIKit
 
+// MARK: - Strings
+
+private enum Strings {
+    static func itemsCount(_ count: Int) -> String {
+        String.localizedStringWithFormat(NSLocalizedString("yearCell.itemsCount", comment: "A year row's item count"), count)
+    }
+}
+
 final class YearAggregateCell: UITableViewCell {
 
     static let reuseIdentifier = "YearAggregateCell"
@@ -168,9 +176,7 @@ final class YearAggregateCell: UITableViewCell {
             return Self.monthAbbrevFormatter.string(from: date)
         }.joined(separator: ", ")
 
-        let countText = String(
-            format: NSLocalizedString("yearCell.itemsCount", comment: ""),
-            item.currentTotalCount)
+        let countText = Strings.itemsCount(item.currentTotalCount)
 
         return monthNames.isEmpty ? countText : "\(monthNames) · \(countText)"
     }

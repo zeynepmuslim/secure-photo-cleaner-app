@@ -11,7 +11,7 @@ import UIKit
 private enum Strings {
     static let title = NSLocalizedString("askPermission.title", comment: "Ask permission screen title")
     static let subtitle = NSLocalizedString("askPermission.subtitle", comment: "Ask permission screen subtitle")
-    static let allowAccess = NSLocalizedString("monthsList.allowPhotoAccess", comment: "Allow photo access button title")
+    static let allowAccess = NSLocalizedString("monthsList.allowPhotoAccess", comment: "Photo access sheet button: continues to the system permission prompt")
     static let settingsAlertTitle = NSLocalizedString("askPermission.settingsAlertTitle", comment: "Alert title when photo access is denied")
     static let settingsAlertMessage = NSLocalizedString("askPermission.settingsAlertMessage", comment: "Alert message when photo access is denied")
     static let openSettings = NSLocalizedString("askPermission.openSettings", comment: "Open Settings action")

@@ -58,7 +58,6 @@ private enum Strings {
     static let supportButton = NSLocalizedString("settings.supportButton", comment: "Support on Patreon button")
 
     static let languageTitle = NSLocalizedString("settings.languageTitle", comment: "App language title")
-    static let languageSubtitle = NSLocalizedString("settings.languageSubtitle", comment: "Available languages subtitle")
     static let languageButton = NSLocalizedString("settings.languageButton", comment: "Change language in settings button")
 
     static let rateAppTitle = NSLocalizedString("settings.rateAppTitle", comment: "Rate the app row title")
@@ -894,7 +893,7 @@ final class SettingsViewController: UIViewController {
 
         languageCard.configure(with: SettingsInfoCardConfig(
             iconName: "globe", iconColor: .systemBlue,
-            title: Strings.languageTitle, subtitle: Strings.languageSubtitle,
+            title: Strings.languageTitle, subtitle: Bundle.main.appLanguageList,
             themeColor: .systemBlue,
             buttonTitle: Strings.languageButton, buttonIconName: "gear"
         ))
@@ -991,7 +990,7 @@ final class SettingsViewController: UIViewController {
             iconName: "calendar", iconColor: .systemOrange, title: Strings.schedule, accessory: .text(""))
         languageRow.configure(
             iconName: "globe", iconColor: .systemBlue, title: Strings.languageTitle,
-            subtitle: Strings.languageSubtitle, accessory: .value(currentLanguageName, .external))
+            subtitle: Bundle.main.appLanguageList, accessory: .value(currentLanguageName, .external))
         languageRow.onTap = { [weak self] in self?.openAppSettings() }
         storeRow.configure(
             iconName: "archivebox.fill", iconColor: ThemeManager.Colors.statusYellow, title: Strings.storeTitle,

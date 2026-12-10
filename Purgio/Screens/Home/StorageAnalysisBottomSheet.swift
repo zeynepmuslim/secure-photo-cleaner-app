@@ -25,7 +25,7 @@ private enum Strings {
     static let placeholder = "–"
 
     static func progressLabel(phase: String, progress: Int) -> String {
-        String(format: NSLocalizedString("storageSheet.progressLabel", comment: "Progress label, e.g. 'Photos... 45%%'"), phase.capitalized, progress)
+        CommonStrings.scanProgress(phase: phase, progress: progress)
     }
     static func lastAnalyzed(date: String) -> String {
         String(format: NSLocalizedString("storageAnalysis.lastAnalyzed", comment: "Last analyzed date"), date)
@@ -731,7 +731,7 @@ final class StorageAnalysisBottomSheet: UIViewController {
     }
 
     private func setSavedVisible(_ visible: Bool, bytes: Int64) {
-        let value = Self.format(bytes)
+        let value = bytes.formattedBytes()
         savedValueLabel.text = value
         savedCard.accessibilityLabel = "\(Strings.saved), \(value)"
         if savedCard.isHidden == visible { savedCard.isHidden = !visible }

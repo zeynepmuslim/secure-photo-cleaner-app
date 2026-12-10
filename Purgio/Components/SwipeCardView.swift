@@ -11,17 +11,38 @@ private enum Strings {
     static let enableInternetAccess = NSLocalizedString("swipeCard.enableInternetAccess", comment: "Enable internet access button")
     static let lowQuality = NSLocalizedString("swipeCard.lowQuality", comment: "Low quality badge label")
     static let skip = NSLocalizedString("swipeCard.skip", comment: "Skip button on an iCloud photo that can't load offline")
-    static func iCloudNotDownloaded(mediaTypeName: String) -> String {
-        String(format: NSLocalizedString("swipeCard.iCloudNotDownloaded", comment: "iCloud not downloaded title, e.g. 'iCloud Photo Not Downloaded'"), mediaTypeName)
+    // Separate photo and video strings: in some languages the rest of the sentence agrees with the noun.
+    static func iCloudNotDownloaded(mediaType: MediaType) -> String {
+        switch mediaType {
+        case .photo:
+            return NSLocalizedString("swipeCard.iCloudNotDownloadedPhoto", comment: "Title on an iCloud photo that isn't downloaded")
+        case .video:
+            return NSLocalizedString("swipeCard.iCloudNotDownloadedVideo", comment: "Title on an iCloud video that isn't downloaded")
+        }
     }
-    static func iCloudSubtitle(mediaTypeName: String) -> String {
-        String(format: NSLocalizedString("swipeCard.iCloudSubtitle", comment: "iCloud subtitle explaining download requirement"), mediaTypeName.lowercased())
+    static func iCloudSubtitle(mediaType: MediaType) -> String {
+        switch mediaType {
+        case .photo:
+            return NSLocalizedString("swipeCard.iCloudSubtitlePhoto", comment: "An iCloud photo that needs internet access to download")
+        case .video:
+            return NSLocalizedString("swipeCard.iCloudSubtitleVideo", comment: "An iCloud video that needs internet access to download")
+        }
     }
-    static func contentUnavailableTitle(mediaTypeName: String) -> String {
-        String(format: NSLocalizedString("swipeCard.contentUnavailableTitle", comment: "Content unavailable title, e.g. 'Photo Unavailable'"), mediaTypeName)
+    static func contentUnavailableTitle(mediaType: MediaType) -> String {
+        switch mediaType {
+        case .photo:
+            return NSLocalizedString("swipeCard.unavailableTitlePhoto", comment: "Title on a photo that can't be displayed")
+        case .video:
+            return NSLocalizedString("swipeCard.unavailableTitleVideo", comment: "Title on a video that can't be displayed")
+        }
     }
-    static func contentUnavailableSubtitle(mediaTypeName: String) -> String {
-        String(format: NSLocalizedString("swipeCard.contentUnavailableSubtitle", comment: "Content unavailable message"), mediaTypeName.lowercased())
+    static func contentUnavailableSubtitle(mediaType: MediaType) -> String {
+        switch mediaType {
+        case .photo:
+            return NSLocalizedString("swipeCard.unavailableSubtitlePhoto", comment: "A photo that can't be displayed")
+        case .video:
+            return NSLocalizedString("swipeCard.unavailableSubtitleVideo", comment: "A video that can't be displayed")
+        }
     }
 }
 
@@ -481,15 +502,15 @@ final class SwipeCardView: UIView {
             skipButton.isHidden = true
         case .iCloudUnavailable:
             placeholderIcon.image = UIImage(systemName: "icloud.slash")
-            placeholderTitleLabel.text = Strings.iCloudNotDownloaded(mediaTypeName: mediaType.displayName)
-            placeholderSubtitleLabel.text = Strings.iCloudSubtitle(mediaTypeName: mediaType.displayName)
+            placeholderTitleLabel.text = Strings.iCloudNotDownloaded(mediaType: mediaType)
+            placeholderSubtitleLabel.text = Strings.iCloudSubtitle(mediaType: mediaType)
             enableInternetButton.isHidden = false
             skipButton.isHidden = false
             placeholderContainer.isHidden = false
         case .contentUnavailable:
             placeholderIcon.image = UIImage(systemName: mediaType == .video ? "video.slash" : "photo")
-            placeholderTitleLabel.text = Strings.contentUnavailableTitle(mediaTypeName: mediaType.displayName)
-            placeholderSubtitleLabel.text = Strings.contentUnavailableSubtitle(mediaTypeName: mediaType.displayName)
+            placeholderTitleLabel.text = Strings.contentUnavailableTitle(mediaType: mediaType)
+            placeholderSubtitleLabel.text = Strings.contentUnavailableSubtitle(mediaType: mediaType)
             enableInternetButton.isHidden = false
             skipButton.isHidden = true
             placeholderContainer.isHidden = false

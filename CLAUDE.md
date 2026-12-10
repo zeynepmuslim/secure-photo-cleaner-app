@@ -8,7 +8,7 @@ Purgio is a native iOS photo-cleanup app built with UIKit. It's Swift 5 language
 - **How it works:** the user swipes through their library month by month. Left marks an item for deletion (Delete Bin), right keeps it, and up stores it in a real "Will Be Stored" album.
   - Assets are deleted only from `DeleteBinViewController`.
   - The only money is a three-tier consumable tip jar (StoreKit 2). There are no paywalls, subscriptions, ads or feature gates.
-- **Languages:** English and Turkish.
+- **Languages:** English, Turkish and Spanish (Spanish machine translated by the Xcode agent, not yet reviewed).
 
 ## Architecture: UIKit MVC (RULE)
 
@@ -531,7 +531,7 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
     - in progress: the split capsule, the delete / keep / store chips (zero counts hidden), and `total − reviewed` over "left"
     - done: the stamped capsule, "All caught up!" (years too) and a Done pill
   - The whole row is one VoiceOver element: "title, 21 of 29 reviewed, 8 left". `prepareForReuse` calls `reset()`.
-  - The "left" caption is `monthCell.leftCount` with its number removed, which holds for English and Turkish; a new language may need its own `monthCell.leftCaption` key.
+  - The "left" caption is `monthCell.leftCount` with its number removed, which holds for English, Turkish and Spanish; a new language may need its own `monthCell.leftCaption` key.
 - **Filters:**
   - A status menu: All / Completed / In Progress / Not Started. A year menu, plus `.filterByYear`.
   - A reset button appears while a filter is active. Filters that match nothing reset themselves.
@@ -931,9 +931,9 @@ Everything stays on the device until the user sends it; Mail sends it, so the ap
 
 ## Localization
 
-English is the source; Turkish is translated in full. **Translate a language completely or not at all.**
+English is the source; Turkish and Spanish are translated in full. **Translate a language completely or not at all.**
 - **Source of truth:** the String Catalog `Localizable.xcstrings` at the repo root (about 600 keys). Edit it in Xcode's String Catalog editor, or have the Xcode agent add and translate entries: they go straight into the catalog, and no build step rewrites it. There is no CSV any more.
-  - Every entry is `extractionState: manual` and every unit `state: translated`. "Needs Review" or "New" fails the build.
+  - Every entry is `extractionState: manual` and every unit `state: translated` or `machine_translated` (what the Xcode agent's translations are saved as; mark them translated once reviewed). "Needs Review" or "New" fails the build.
   - String extraction is off (`SWIFT_EMIT_LOC_STRINGS = NO` for the project, the app and the widget): keys are routes, so Xcode would add entries whose English text is the key (`"state" : "new"`). Every key is added to the catalog on purpose.
   - The app target keeps `ENABLE_USER_SCRIPT_SANDBOXING = NO` because the check scripts read the whole source tree from `SRCROOT`.
   - Wrong translations are reported through the GitHub issue form `.github/ISSUE_TEMPLATE/translation.yml` (label `translation`) or by email; the README links both.
@@ -947,17 +947,18 @@ English is the source; Turkish is translated in full. **Translate a language com
         String(format: NSLocalizedString("similarPhotos.navTitle", comment: ""), month)
     }
     ```
-  - **Shared strings** alias `CommonStrings` (`Purgio/Others/Constants.swift`: `remove`, `cancel`, `delete`, `ok`, `keep`, `store`).
+  - **Shared strings** alias `CommonStrings` (`Purgio/Others/Constants.swift`: `remove`, `cancel`, `delete`, `ok`, `keep`, `store`, and `scanProgress(phase:progress:)`, the storage scan's "Photos… 45%" line on Home's card, its sheet and Settings' card).
 - **Plurals:** a plural variation (Vary by Plural) in every language, at least `one` and `other`, and no plain value beside it.
-  - Call with `String.localizedStringWithFormat(NSLocalizedString(key, comment: ""), count)`.
+  - Call with `String.localizedStringWithFormat(NSLocalizedString(key, comment: ""), count)`. A count never goes into a plain value through `String(format:)`: other languages need the variation. Put the count first (`%1$lld`); a sentence with two counts takes each as its own plural string (`analytics.photosCount`, `storageAnalysis.photoCount`) passed in as `%@`.
+  - Don't fill a noun into a sentence (`"This %@ is…"`): other languages make the rest agree with its gender. Give each noun its own key (`swipeCard.iCloudSubtitlePhoto` / `…Video`).
   - Never build "1 photos".
 - **Format specifiers:** `%@`, `%d`, `%lld`. Use positional specifiers (`%1$d`, `%2$@`) when word order differs between languages.
-- **Adding a string:** add the key to `Localizable.xcstrings` with `en` and `tr` (every language the catalog has) in the same change.
-- **Byte sizes:** `Int64.formattedBytes()` (`ByteCountFormatter`, `.file`).
+- **Adding a string:** add the key to `Localizable.xcstrings` with every language the catalog has (`en`, `tr`, `es`) in the same change.
+- **Byte sizes:** `Int64.formattedBytes()` (`ByteCountFormatter`, `.file`, `zeroPadsFractionDigits`: "476.50 GB", not "476.5 GB", so sizes shown side by side line up; `allowsNonnumericFormatting = false`: "0 KB", not "Zero KB"). Never format sizes by hand (`String(format: "%.2f GB")`): the decimal separator must follow the language.
 - **Check:** `Scripts/localization-check.sh` runs as the **Localization check** build phase, before Sources. It fails the build when:
   - an `NSLocalizedString` literal key isn't a dotted route
   - a key is missing from `Localizable.xcstrings`
-  - any entry of `Localizable.xcstrings` or `InfoPlist.xcstrings` lacks a language the catalog holds, or has a unit that is empty or not `translated`
+  - any entry of `Localizable.xcstrings` or `InfoPlist.xcstrings` lacks a language the catalog holds, or has a unit that is empty or neither `translated` nor `machine_translated`
 
   Interpolated keys (`"notification.fallback\(i)"`) are skipped. Keys used only by previews and not yet in the catalog are listed in its `ALLOWLIST`; never allowlist a key the shipping UI shows.
 - **Info.plist:** the permission prompts (`NSPhotoLibraryUsageDescription`, `NSPhotoLibraryAddUsageDescription`) and `CFBundleDisplayName` are translated in `Purgio/Resources/InfoPlist.xcstrings` (its keys are Apple's plist keys, so the dotted-route rule doesn't apply). The `INFOPLIST_KEY_*` build settings hold the English text and must match the catalog's `en` values. The localization check and `LocalizationCatalogTests` require it complete in every language the app has.
@@ -968,7 +969,7 @@ English is the source; Turkish is translated in full. **Translate a language com
 - **Dev menu:** `MainTabBarController`'s `#if DEBUG` extension, opened by shaking the device. It schedules test notifications (5 s and 60 s), shows the pending count, and has "Dev Menu Kapat" (hide until relaunch). Its strings are Turkish.
   - **That extension overrides `viewDidAppear`, so the main class body must not override it**, or the Debug build breaks.
 - **Previews:** every UI file ends with `#if DEBUG` → `@available(iOS 17.0, *) #Preview(...)`.
-  - **Catalog files** (21 so far) have one UIKit `#Preview` per state, no `import SwiftUI`, sized like the catalog's state: `#Preview("Loaded", traits: .fixedLayout(width: 394, height: 192)) { PreviewCatalog.storageAnalysisLiteView.make("Loaded") }`. A new state goes into `PreviewCatalog` first, then gets a `#Preview` that calls `make`; the snapshot tests pick it up.
+  - **Catalog files** (22 so far) have one UIKit `#Preview` per state, no `import SwiftUI`, sized like the catalog's state: `#Preview("Loaded", traits: .fixedLayout(width: 394, height: 192)) { PreviewCatalog.storageAnalysisLiteView.make("Loaded") }`. A new state goes into `PreviewCatalog` first, then gets a `#Preview` that calls `make`; the snapshot tests pick it up.
   - Files not migrated yet keep the old shape (`import SwiftUI` + `UIViewRepresentable` wrappers). Move a file to the catalog when you touch its previews, unless it needs PhotoKit (see `.claude/rules/testing.md`).
   - **`Purgio/PreviewSupport/`** holds the catalog (`PreviewCatalog`, `PreviewSamples`, `PreviewStores`, `UIViewController+Preview`). Every file is `#if DEBUG`, and the folder is excluded from Release by `EXCLUDED_SOURCE_FILE_NAMES = "*/PreviewSupport/*"` on the app target's Release config.
   - Preview and debug hooks: `init(previewState:)` (TipJar, StorageAnalysisBottomSheet), `HomeViewController.init(preview:)`, `LuckyPickerSheetViewController.init(previewMonths:reviewProgressStore:)`, `SettingsViewController.previewStorageState`, `init(debugImage:)` (StoreTutorial), `configureForEmptyPreview()` (DeleteBin), and the storage views' `setDebug…`.
@@ -1020,7 +1021,7 @@ These are real behaviors today. Don't build on them, and fix them only when aske
 - **Errors:** no `try!`. `fatalError` only in `init(coder:)`. `as!` only for cell dequeues and `layerClass` casts. Prefer `guard let` over force-unwraps and IUOs.
 - **Logging:** `AppLog.breadcrumb(.category, "message")` for what the user did or the app decided (it reaches crash reports), `AppLog.error(...)` for failures that don't crash; never asset identifiers, file names, month keys or anything about the photos (counts, screens, choices and error codes only). `print("[TypeName] message")` stays for local debug output; keep noisy logs in `#if DEBUG`.
 - **File headers:** the Xcode template (`//  Name.swift`, `//  Purgio`, `//  Created by …`).
-- **Shared extensions:** helpers go in `Others/Extension++.swift` (`Int.compactFormatted` ("1.5K", "12K"; the suffix is `common.thousandsSuffix` and the decimal follows the app's language, so Turkish reads "1,5B"), `Int.roundedPercent(of:)` (the percent every progress text shows: rounded, 1…99 while in progress), `Int64.formattedBytes()`, `UIView.spacer`, `UIImage.resized(to:)`, `UIImage.availableSymbolName(_:)` (the first SF Symbol name this iOS has, for symbols newer than iOS 15)). Type extensions go in `Type+Topic.swift`.
+- **Shared extensions:** helpers go in `Others/Extension++.swift` (`Int.compactFormatted` ("1.5K", "12K"; the suffix is `common.thousandsSuffix` and the decimal follows the app's language, so Turkish reads "1,5B"), `Int.roundedPercent(of:)` (the percent every progress text shows: rounded, 1…99 while in progress), `Int64.formattedBytes()`, `UIView.spacer`, `UIImage.resized(to:)`, `UIImage.availableSymbolName(_:)` (the first SF Symbol name this iOS has, for symbols newer than iOS 15), `Bundle.appLanguageList` (the app's languages named in its current language, read from the bundle: Settings' language row)). Type extensions go in `Type+Topic.swift`.
 - **Commits:** English, lowercase conventional prefixes (`fix:`, `refactor:`, `feat:`), a short subject, and an optional body explaining why.
 - Never hard-code user-facing strings. See **Localization**.
 

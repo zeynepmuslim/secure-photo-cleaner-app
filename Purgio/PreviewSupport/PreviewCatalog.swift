@@ -60,7 +60,7 @@ enum PreviewCatalog {
 
     static let views: [ViewPreviewGroup] = [
         dashboardCard, filterCard, monthProgressRowView, progressOverviewView, progressSummaryCardView,
-        reviewSplitCardView, scanMeterView, impactTilesView, storageAnalysisLiteView,
+        reviewSplitCardView, scanMeterView, impactTilesView, settingsInfoCardView, storageAnalysisLiteView,
         storageAnalysisView, storageLedgerRowView, similarSetCardView, similarPhotoThumbnailView
     ]
 }

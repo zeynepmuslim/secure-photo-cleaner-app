@@ -104,14 +104,8 @@ extension MonthReviewViewController {
             self.rightGradient.alpha = 0
             self.topGradient.alpha = 0
 
-            // Show video controls again if it's a video
-            if self.currentIndex < self.reviewAssets.count {
-                let asset = self.reviewAssets[self.currentIndex].asset
-                if asset.mediaType == .video {
-                    self.videoController.playPauseButton.alpha = 1.0
-                    self.videoController.controlsContainer.alpha = self.videoController.isPlaying ? 0.5 : 1.0
-                }
-            }
+            // Show video controls again if it's a video (unless the user hid them)
+            self.restoreVideoControlsAfterGesture()
 
             topCard.setBadgeAlpha(1.0)
         })

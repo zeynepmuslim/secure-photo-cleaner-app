@@ -10,9 +10,8 @@ import UIKit
 // MARK: - Strings
 
 private enum Strings {
-    static let skip = NSLocalizedString("iCloudWarning.skip", comment: "Skip button: keeps this iCloud photo and moves on")
     static let enableInternetAccess = NSLocalizedString("iCloudWarning.enableInternetAccess", comment: "Button: turns on the app's internet access so iCloud photos can download")
-    static let continueWithPreview = NSLocalizedString("iCloudWarning.continueWithPreview", comment: "Button: keeps reviewing iCloud photos in lower quality, without internet")
+    static let continueWithLowQuality = NSLocalizedString("iCloudWarning.continueWithLowQuality", comment: "Button: closes the sheet and keeps reviewing iCloud photos in lower quality, without internet")
 }
 
 enum MediaType {
@@ -23,10 +22,11 @@ enum MediaType {
 enum iCloudWarningType {
     case initial   // Shown when entering review with iCloud-only content offline
     case perCard(MediaType)   // Shown when content can't be displayed at all
+    case lowQuality(MediaType)   // Shown from the card's "Low quality" badge: the item shows, in lower quality
 
     var title: String {
         switch self {
-        case .initial:
+        case .initial, .lowQuality:
             return NSLocalizedString("iCloudWarning.viewingLowQuality", comment: "Viewing in low quality title")
         case .perCard(let mediaType):
             // Separate photo and video titles: in some languages the rest of the title agrees with the noun.
@@ -50,6 +50,13 @@ enum iCloudWarningType {
             case .photo:
                 return NSLocalizedString("iCloudWarning.photoUnavailableMessage", comment: "Photo unavailable iCloud message")
             }
+        case .lowQuality(let mediaType):
+            switch mediaType {
+            case .photo:
+                return NSLocalizedString("iCloudWarning.lowQualityPhotoMessage", comment: "Message of the sheet opened from a photo's Low quality badge")
+            case .video:
+                return NSLocalizedString("iCloudWarning.lowQualityVideoMessage", comment: "Message of the sheet opened from a video's Low quality badge")
+            }
         }
     }
 }
@@ -58,8 +65,8 @@ enum iCloudWarningType {
 final class iCloudWarningSheet: UIViewController {
 
     var onEnableInternet: (() -> Void)?
-    var onSkipThisOne: (() -> Void)?
-    var onContinueOffline: (() -> Void)?
+    /// Runs whenever the sheet goes away: a button, or a swipe down.
+    var onDismiss: (() -> Void)?
 
     private let warningType: iCloudWarningType
 
@@ -127,18 +134,9 @@ final class iCloudWarningSheet: UIViewController {
         )
     }()
 
-    private lazy var skipThisOneButton: DynamicGlassButton = {
+    private lazy var continueButton: DynamicGlassButton = {
         createActionButton(
-            title: Strings.skip,
-            icon: "chevron.right.2",
-            color: .systemGray,
-            isPrimary: false
-        )
-    }()
-
-    private lazy var continueOfflineButton: DynamicGlassButton = {
-        createActionButton(
-            title: Strings.continueWithPreview,
+            title: Strings.continueWithLowQuality,
             icon: "chevron.right",
             color: .systemGray,
             isPrimary: false
@@ -155,7 +153,7 @@ final class iCloudWarningSheet: UIViewController {
             switch type {
             case .initial:
                 sheet.detents = [.medium()]
-            case .perCard:
+            case .perCard, .lowQuality:
                 if #available(iOS 16.0, *) {
                     sheet.detents = [.custom { _ in 380 }]
                 } else {
@@ -180,6 +178,13 @@ final class iCloudWarningSheet: UIViewController {
         configure()
     }
 
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        if isBeingDismissed {
+            onDismiss?()
+        }
+    }
+
     private func setupUI() {
         view.backgroundColor = .systemBackground
 
@@ -194,13 +199,7 @@ final class iCloudWarningSheet: UIViewController {
 
         // Add buttons based on warning type
         buttonsStack.addArrangedSubview(enableInternetButton)
-
-        switch warningType {
-        case .initial:
-            buttonsStack.addArrangedSubview(continueOfflineButton)
-        case .perCard:
-            buttonsStack.addArrangedSubview(skipThisOneButton)
-        }
+        buttonsStack.addArrangedSubview(continueButton)
 
         // Build main content hierarchy with equal spacing
         contentStack.addArrangedSubview(UIView.flexibleSpacer())
@@ -212,8 +211,7 @@ final class iCloudWarningSheet: UIViewController {
 
         // Add targets
         enableInternetButton.addTarget(self, action: #selector(handleEnableInternet), for: .touchUpInside)
-        skipThisOneButton.addTarget(self, action: #selector(handleSkipThisOne), for: .touchUpInside)
-        continueOfflineButton.addTarget(self, action: #selector(handleContinueOffline), for: .touchUpInside)
+        continueButton.addTarget(self, action: #selector(handleContinue), for: .touchUpInside)
     }
 
     private func setupConstraint() {
@@ -235,20 +233,12 @@ final class iCloudWarningSheet: UIViewController {
         // Configure icon based on warning type
         let iconConfig = UIImage.SymbolConfiguration(pointSize: 48, weight: .regular)
         switch warningType {
-        case .initial:
+        case .initial, .lowQuality:
             iconImageView.image = UIImage(systemName: "icloud.and.arrow.down", withConfiguration: iconConfig)
             iconImageView.tintColor = .systemBlue
         case .perCard:
             iconImageView.image = UIImage(systemName: "exclamationmark.icloud", withConfiguration: iconConfig)
             iconImageView.tintColor = .systemOrange
-            skipThisOneButton.configure(
-                title: Strings.skip,
-                systemImage: "chevron.right.2",
-                style: .regular,
-                backgroundColor: .secondarySystemFill,
-                foregroundColor: .systemGray,
-                contentInsets: NSDirectionalEdgeInsets(top: 14, leading: 20, bottom: 14, trailing: 20)
-            )
         }
     }
 
@@ -276,16 +266,9 @@ final class iCloudWarningSheet: UIViewController {
         }
     }
 
-    @objc private func handleSkipThisOne() {
-        dismiss(animated: true) { [weak self] in
-            self?.onSkipThisOne?()
-        }
-    }
-
-    @objc private func handleContinueOffline() {
-        dismiss(animated: true) { [weak self] in
-            self?.onContinueOffline?()
-        }
+    /// Only closes the sheet (`onDismiss` runs): the item stays in the deck.
+    @objc private func handleContinue() {
+        dismiss(animated: true)
     }
 }
 
@@ -307,5 +290,15 @@ final class iCloudWarningSheet: UIViewController {
     @available(iOS 17.0, *)
     #Preview("Per Card Warning - Video") {
         iCloudWarningSheet(type: .perCard(.video))
+    }
+
+    @available(iOS 17.0, *)
+    #Preview("Low Quality Badge - Photo") {
+        iCloudWarningSheet(type: .lowQuality(.photo))
+    }
+
+    @available(iOS 17.0, *)
+    #Preview("Low Quality Badge - Video") {
+        iCloudWarningSheet(type: .lowQuality(.video))
     }
 #endif

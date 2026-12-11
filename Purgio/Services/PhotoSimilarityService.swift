@@ -16,7 +16,14 @@ class PhotoSimilarityService {
     private init() {}
     
     private let timeIntervalThreshold: TimeInterval = 120 // 2 minutes window for grouping
-    private let similarityDistanceThreshold: Float = 10.0
+    /// Revision 1 feature prints (iOS 15/16) are unnormalized; their distances run up to ~40.
+    private let revision1DistanceThreshold: Float = 10.0
+    /// Revision 2 feature prints (iOS 17+) are normalized; their distances fall in about 0…2, so the
+    /// revision 1 threshold let every pair through and grouped unrelated photos.
+    private let revision2DistanceThreshold: Float = 0.45
+    /// Two photos taken this far apart (meters) are never one scene, whatever their timestamps say
+    /// (photos imported together can share one creation date).
+    private let maximumLocationDistance: CLLocationDistance = 1000
     /// The longest side, in pixels, of the image each feature print is made from.
     private let analysisPixelSide: CGFloat = 256
     
@@ -169,6 +176,12 @@ class PhotoSimilarityService {
 
                         autoreleasepool {
                             let request = VNGenerateImageFeaturePrintRequest()
+                            // Pinned, so the threshold matches the revision on every OS
+                            if #available(iOS 17.0, *) {
+                                request.revision = VNGenerateImageFeaturePrintRequestRevision2
+                            } else {
+                                request.revision = VNGenerateImageFeaturePrintRequestRevision1
+                            }
                             #if targetEnvironment(simulator)
                             request.usesCPUOnly = true
                             #endif
@@ -238,13 +251,15 @@ class PhotoSimilarityService {
                 do {
                     var isSimilarToAll = true
                     for existingAsset in currentGroupAssets {
-                        guard let existingObs = observations[existingAsset.localIdentifier] else {
+                        guard let existingObs = observations[existingAsset.localIdentifier],
+                              existingObs.requestRevision == obsB.requestRevision,
+                              !areFarApart(existingAsset, assetB) else {
                             isSimilarToAll = false
                             break
                         }
                         var distance: Float = 0
                         try existingObs.computeDistance(&distance, to: obsB)
-                        if distance >= similarityDistanceThreshold {
+                        if distance >= distanceThreshold(forRevision: obsB.requestRevision) {
                             isSimilarToAll = false
                             break
                         }
@@ -267,6 +282,19 @@ class PhotoSimilarityService {
         }
         
         return groups
+    }
+
+    private func distanceThreshold(forRevision revision: Int) -> Float {
+        if #available(iOS 17.0, *), revision == VNGenerateImageFeaturePrintRequestRevision2 {
+            return revision2DistanceThreshold
+        }
+        return revision1DistanceThreshold
+    }
+
+    /// True only when both photos have a location and they are too far apart to be one scene.
+    private func areFarApart(_ a: PHAsset, _ b: PHAsset) -> Bool {
+        guard let locationA = a.location, let locationB = b.location else { return false }
+        return locationA.distance(from: locationB) > maximumLocationDistance
     }
 }
 

@@ -686,7 +686,7 @@ final class MonthsListViewController: UIViewController {
     }
 
     private func isSparseYear(_ ys: YearSection) -> Bool {
-        ys.totalItemCount < GeneralConstants.BulkYear.sparseYearThreshold
+        ys.isSparse
     }
 
     private func detailKey(at indexPath: IndexPath) -> String {
@@ -1219,50 +1219,25 @@ final class MonthsListViewController: UIViewController {
     }
 
     private func applyFilters() {
-        // 1. Filter
-        let filteredMonths = allMonths.filter { month in
-            // Year Filter
-            if let yearFilter = activeYearFilter {
-                let year = month.key.components(separatedBy: "-").first ?? ""
-                if year != yearFilter {
-                    return false
-                }
-            }
-
-            // Status Filter
-            switch activeStatusFilter {
-            case .all:
-                return true
-            case .completed:
-                let total = month.originalTotalCount > 0 ? month.originalTotalCount : month.currentPhotoCount
-                return total > 0 && month.reviewedCount >= total
-            case .inProgress:
-                let total = month.originalTotalCount > 0 ? month.originalTotalCount : month.currentPhotoCount
-                return month.reviewedCount > 0 && month.reviewedCount < total
-            case .notStarted:
-                return month.reviewedCount == 0
-            }
+        // 1. Year filter
+        let yearMonths = allMonths.filter { month in
+            guard let yearFilter = activeYearFilter else { return true }
+            return (month.key.components(separatedBy: "-").first ?? "") == yearFilter
         }
 
-        if hasActiveFilter && !allMonths.isEmpty && filteredMonths.isEmpty {
-            activeYearFilter = nil
-            activeStatusFilter = .all
-            applyFilters()
-            return
-        }
-
-        // 2. Group by Year
-        var sections: [YearSection] = []
+        // 2. Group by year. Whether a year is one sparse-year row is decided here, from the
+        // whole year, before the status filter drops any of its months.
+        var unfilteredSections: [YearSection] = []
         var currentYear: String?
         var currentMonths: [MonthItem] = []
 
-        for month in filteredMonths {
+        for month in yearMonths {
             let yearString = month.key.components(separatedBy: "-").first ?? ""
             let sectionYear = yearString.count == 4 ? yearString : Strings.older
 
             if sectionYear != currentYear {
                 if let y = currentYear {
-                    sections.append(YearSection(year: y, months: currentMonths))
+                    unfilteredSections.append(YearSection(year: y, months: currentMonths))
                 }
                 currentYear = sectionYear
                 currentMonths = []
@@ -1270,7 +1245,29 @@ final class MonthsListViewController: UIViewController {
             currentMonths.append(month)
         }
         if let y = currentYear {
-            sections.append(YearSection(year: y, months: currentMonths))
+            unfilteredSections.append(YearSection(year: y, months: currentMonths))
+        }
+
+        // 3. Status filter, per row: a sparse year is one row read from its `year-YYYY` record
+        // (its months have no records of their own), every other month from its own record.
+        let sections: [YearSection] = unfilteredSections.compactMap { section in
+            if section.isSparse {
+                let item = makeYearItem(for: section)
+                let total = item.originalTotalCount > 0 ? item.originalTotalCount : item.currentTotalCount
+                return matchesStatusFilter(reviewed: item.reviewedCount, total: total) ? section : nil
+            }
+            let months = section.months.filter { month in
+                let total = month.originalTotalCount > 0 ? month.originalTotalCount : month.currentPhotoCount
+                return matchesStatusFilter(reviewed: month.reviewedCount, total: total)
+            }
+            return months.isEmpty ? nil : YearSection(year: section.year, months: months, isSparse: false)
+        }
+
+        if hasActiveFilter && !allMonths.isEmpty && sections.isEmpty {
+            activeYearFilter = nil
+            activeStatusFilter = .all
+            applyFilters()
+            return
         }
 
         self.yearSections = sections
@@ -1286,6 +1283,20 @@ final class MonthsListViewController: UIViewController {
         }
         // A hub pushed before the rows arrived (no rows, no split) moves into the detail now
         absorbPushedHubs()
+    }
+
+    /// The active status filter, with the same "complete" test as everywhere
+    private func matchesStatusFilter(reviewed: Int, total: Int) -> Bool {
+        switch activeStatusFilter {
+        case .all:
+            return true
+        case .completed:
+            return total > 0 && reviewed >= total
+        case .inProgress:
+            return reviewed > 0 && reviewed < total
+        case .notStarted:
+            return reviewed == 0
+        }
     }
 
     private func setupFilterButton() {
@@ -1372,9 +1383,7 @@ extension MonthsListViewController: UITableViewDataSource, UITableViewDelegate {
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         let ys = yearSections[section]
-        return ys.totalItemCount < GeneralConstants.BulkYear.sparseYearThreshold
-            ? 1
-            : ys.months.count
+        return isSparseYear(ys) ? 1 : ys.months.count
     }
 
     func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
@@ -1391,7 +1400,7 @@ extension MonthsListViewController: UITableViewDataSource, UITableViewDelegate {
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let ys = yearSections[indexPath.section]
-        if ys.totalItemCount < GeneralConstants.BulkYear.sparseYearThreshold {
+        if isSparseYear(ys) {
             let cell = tableView.dequeueReusableCell(
                 withIdentifier: YearAggregateCell.reuseIdentifier,
                 for: indexPath) as! YearAggregateCell
@@ -1418,7 +1427,7 @@ extension MonthsListViewController: UITableViewDataSource, UITableViewDelegate {
         }
         tableView.deselectRow(at: indexPath, animated: true)
         let ys = yearSections[indexPath.section]
-        if ys.totalItemCount < GeneralConstants.BulkYear.sparseYearThreshold {
+        if isSparseYear(ys) {
             let vc = MonthFilterCardsViewController(
                 monthTitle: ys.year,
                 monthKey: "year-\(ys.year)",

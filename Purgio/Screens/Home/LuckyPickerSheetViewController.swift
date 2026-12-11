@@ -921,10 +921,13 @@ final class LuckyPickerSheetViewController: UIViewController {
         }
 
         let filters = pickableFilters()
-        let filterFits = filters.contains { $0.filter.context == selectedFilter.context }
-        if requested.contains(.filter) || !filterFits {
+        let fittingFilter = filters.first { $0.filter.context == selectedFilter.context }?.filter
+        if requested.contains(.filter) || fittingFilter == nil {
             selectedFilter = weightedRandom(filters.map { ($0.filter, $0.weight) })
                 ?? self.filters(for: selectedMedia)[0]
+        } else if let fittingFilter {
+            // The kept filter takes the current media's option, so "Large photos" reads "Large videos"
+            selectedFilter = fittingFilter
         }
 
         let after = currentPicks

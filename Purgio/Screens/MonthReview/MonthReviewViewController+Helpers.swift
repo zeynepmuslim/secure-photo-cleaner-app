@@ -47,7 +47,7 @@ extension MonthReviewViewController {
             self?.enableInternetAndReload(reloadPhotos: true)
         }
 
-        sheet.onContinueOffline = { [weak self] in
+        sheet.onDismiss = { [weak self] in
             self?.isShowingICloudWarning = false
         }
 
@@ -68,10 +68,9 @@ extension MonthReviewViewController {
             self?.enableInternetAndReload()
         }
 
-        sheet.onSkipThisOne = { [weak self] in
-            guard let self = self else { return }
-            self.isShowingICloudWarning = false
-            self.markCurrentAsKeptAndAdvance()
+        // Continue only closes the sheet: the item stays on top for the user to swipe.
+        sheet.onDismiss = { [weak self] in
+            self?.isShowingICloudWarning = false
         }
 
         present(sheet, animated: true)
@@ -85,16 +84,15 @@ extension MonthReviewViewController {
 
         let currentAsset = currentIndex < reviewAssets.count ? reviewAssets[currentIndex].asset : nil
         let mediaType: MediaType = currentAsset?.mediaType == .video ? .video : .photo
-        let sheet = iCloudWarningSheet(type: .perCard(mediaType))
+        let sheet = iCloudWarningSheet(type: .lowQuality(mediaType))
 
         sheet.onEnableInternet = { [weak self] in
             self?.enableInternetAndReload()
         }
 
-        sheet.onSkipThisOne = { [weak self] in
-            guard let self = self else { return }
-            self.isShowingICloudWarning = false
-            self.markCurrentAsKeptAndAdvance()
+        // Continue only closes the sheet: the item stays on top for the user to swipe.
+        sheet.onDismiss = { [weak self] in
+            self?.isShowingICloudWarning = false
         }
 
         present(sheet, animated: true)
@@ -112,19 +110,6 @@ extension MonthReviewViewController {
         } else {
             refreshStack()
         }
-    }
-
-    private func markCurrentAsKeptAndAdvance() {
-        if currentIndex < reviewAssets.count {
-            let asset = reviewAssets[currentIndex].asset
-            KeptAssetsStore.shared.addAssetId(asset.localIdentifier)
-            keptCount += 1
-            statsStore.recordReview(for: mediaType)
-            saveProgress()
-        }
-        currentIndex += 1
-        advanceToFirstUnprocessedIndex()
-        refreshStack()
     }
 
     func showInternetEnabledConfirmation() {

@@ -287,6 +287,15 @@ final class MonthReviewViewController: UIViewController {
     var hasSetupUI = false
     var isAnimatingSwipe: Bool = false
 
+    /// The card's swipe; off while a pinch zooms the top card (+Zoom)
+    var swipePanGesture: UIPanGestureRecognizer?
+    /// A tap on a video outside its controls hides or shows them (+Video)
+    var videoControlsTapGesture: UITapGestureRecognizer?
+    /// Pinch to look closer at the top card; it springs back on release (+Zoom)
+    var zoomPinchGesture: UIPinchGestureRecognizer?
+    /// Where the pinch started, in the top card's coordinates (+Zoom)
+    var zoomStartCentroid: CGPoint = .zero
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
 

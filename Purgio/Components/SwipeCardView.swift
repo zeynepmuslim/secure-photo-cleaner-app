@@ -10,7 +10,6 @@ import UIKit
 private enum Strings {
     static let enableInternetAccess = NSLocalizedString("swipeCard.enableInternetAccess", comment: "Enable internet access button")
     static let lowQuality = NSLocalizedString("swipeCard.lowQuality", comment: "Low quality badge label")
-    static let skip = NSLocalizedString("swipeCard.skip", comment: "Skip button on an iCloud photo that can't load offline")
     // Separate photo and video strings: in some languages the rest of the sentence agrees with the noun.
     static func iCloudNotDownloaded(mediaType: MediaType) -> String {
         switch mediaType {
@@ -61,7 +60,6 @@ final class SwipeCardView: UIView {
     var onPlaceholderTap: (() -> Void)?
     var onICloudBadgeTap: (() -> Void)?
     var onEnableInternetTap: (() -> Void)?
-    var onSkipTap: (() -> Void)?
     var assetIdentifier: String?
     var mediaType: MediaType = .photo
     /// Width / height of the asset shown, so a layout can hug it (iPhone Duo sideways).
@@ -182,22 +180,6 @@ final class SwipeCardView: UIView {
             contentInsets: NSDirectionalEdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 14)
         )
         button.addTarget(self, action: #selector(handleEnableInternetTap), for: .touchUpInside)
-        return button
-    }()
-
-    private lazy var skipButton: DynamicGlassButton = {
-        let button = DynamicGlassButton()
-        button.configure(
-            title: Strings.skip,
-            systemImage: "chevron.right.2",
-            style: .prominent,
-            backgroundColor: .systemGray,
-            fontSize: 14,
-            fontWeight: .semibold,
-            iconSize: 14,
-            contentInsets: NSDirectionalEdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 14)
-        )
-        button.addTarget(self, action: #selector(handleSkipTap), for: .touchUpInside)
         return button
     }()
 
@@ -331,7 +313,6 @@ final class SwipeCardView: UIView {
         placeholderStack.addArrangedSubview(placeholderTitleLabel)
         placeholderStack.addArrangedSubview(placeholderSubtitleLabel)
         placeholderStack.addArrangedSubview(enableInternetButton)
-        placeholderStack.addArrangedSubview(skipButton)
 
         let placeholderTap = UITapGestureRecognizer(target: self, action: #selector(handlePlaceholderTap))
         placeholderContainer.addGestureRecognizer(placeholderTap)
@@ -400,8 +381,6 @@ final class SwipeCardView: UIView {
                 greaterThanOrEqualTo: placeholderContainer.leadingAnchor, constant: 24),
             placeholderStack.trailingAnchor.constraint(
                 lessThanOrEqualTo: placeholderContainer.trailingAnchor, constant: -24),
-
-            skipButton.widthAnchor.constraint(equalTo: enableInternetButton.widthAnchor),
 
             sizeBadgeContainer.topAnchor.constraint(equalTo: topAnchor, constant: 12),
             sizeBadgeContainer.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
@@ -499,20 +478,17 @@ final class SwipeCardView: UIView {
             placeholderSubtitleLabel.text = nil
             placeholderIcon.image = UIImage(systemName: "icloud.slash")
             enableInternetButton.isHidden = true
-            skipButton.isHidden = true
         case .iCloudUnavailable:
             placeholderIcon.image = UIImage(systemName: "icloud.slash")
             placeholderTitleLabel.text = Strings.iCloudNotDownloaded(mediaType: mediaType)
             placeholderSubtitleLabel.text = Strings.iCloudSubtitle(mediaType: mediaType)
             enableInternetButton.isHidden = false
-            skipButton.isHidden = false
             placeholderContainer.isHidden = false
         case .contentUnavailable:
             placeholderIcon.image = UIImage(systemName: mediaType == .video ? "video.slash" : "photo")
             placeholderTitleLabel.text = Strings.contentUnavailableTitle(mediaType: mediaType)
             placeholderSubtitleLabel.text = Strings.contentUnavailableSubtitle(mediaType: mediaType)
             enableInternetButton.isHidden = false
-            skipButton.isHidden = true
             placeholderContainer.isHidden = false
         }
     }
@@ -527,10 +503,6 @@ final class SwipeCardView: UIView {
 
     @objc private func handleEnableInternetTap() {
         onEnableInternetTap?()
-    }
-
-    @objc private func handleSkipTap() {
-        onSkipTap?()
     }
 
     func configureSize(_ sizeString: String?) {
@@ -570,14 +542,78 @@ final class SwipeCardView: UIView {
     }
 
     /// Keeps the video sized to the card when the display changes (iPhone Duo open/close).
+    /// Bounds and position, not `frame`: a pinch zoom transforms the layer (`setContentZoom`).
     override func layoutSubviews() {
         super.layoutSubviews()
+        let center = CGPoint(x: bounds.midX, y: bounds.midY)
         guard let videoLayer = embeddedVideoLayer, videoLayer.superlayer === layer,
-              videoLayer.frame != bounds else { return }
+              videoLayer.bounds.size != bounds.size || videoLayer.position != center else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        videoLayer.frame = bounds
+        videoLayer.bounds = CGRect(origin: .zero, size: bounds.size)
+        videoLayer.position = center
         CATransaction.commit()
+    }
+
+    // MARK: - Zoom
+
+    private enum ZoomSpring {
+        static let duration: TimeInterval = 0.4
+        static let damping: CGFloat = 0.75
+        static let velocity: CGFloat = 0.8
+    }
+
+    /// Zooms the photo (and the video, when one is embedded) inside the card, which clips them
+    /// to its rounded corners while zoomed. `offset` moves the zoomed content from the center.
+    func setContentZoom(scale: CGFloat, offset: CGPoint) {
+        clipsToBounds = true
+        let transform = CGAffineTransform(translationX: offset.x, y: offset.y).scaledBy(x: scale, y: scale)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        imageView.transform = transform
+        embeddedVideoLayer?.setAffineTransform(transform)
+        CATransaction.commit()
+    }
+
+    /// Back to the unzoomed card: a spring (0.4 s, 0.75, 0.8), or at once.
+    func resetContentZoom(animated: Bool) {
+        guard imageView.transform != .identity || clipsToBounds
+                || embeddedVideoLayer.map({ !CATransform3DIsIdentity($0.transform) }) == true else { return }
+        guard animated else {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            imageView.transform = .identity
+            embeddedVideoLayer?.removeAnimation(forKey: "zoomReset")
+            embeddedVideoLayer?.transform = CATransform3DIdentity
+            CATransaction.commit()
+            clipsToBounds = false
+            return
+        }
+
+        if let videoLayer = embeddedVideoLayer {
+            // A layer outside a view: the same spring as the photo, as a layer animation
+            let spring = CASpringAnimation(keyPath: "transform")
+            spring.fromValue = NSValue(caTransform3D: videoLayer.presentation()?.transform ?? videoLayer.transform)
+            spring.toValue = NSValue(caTransform3D: CATransform3DIdentity)
+            spring.stiffness = pow(2 * .pi / ZoomSpring.duration, 2)
+            spring.damping = 2 * ZoomSpring.damping * sqrt(spring.stiffness)
+            spring.initialVelocity = ZoomSpring.velocity
+            spring.duration = spring.settlingDuration
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            videoLayer.transform = CATransform3DIdentity
+            CATransaction.commit()
+            videoLayer.add(spring, forKey: "zoomReset")
+        }
+        UIView.animate(
+            withDuration: ZoomSpring.duration, delay: 0,
+            usingSpringWithDamping: ZoomSpring.damping, initialSpringVelocity: ZoomSpring.velocity,
+            options: [.beginFromCurrentState, .allowUserInteraction],
+            animations: { self.imageView.transform = .identity },
+            completion: { _ in
+                // A new pinch may have started meanwhile; it keeps clipping
+                if self.imageView.transform == .identity { self.clipsToBounds = false }
+            })
     }
 
     func reset() {
@@ -589,6 +625,7 @@ final class SwipeCardView: UIView {
 
         transform = .identity
         alpha = 1.0
+        resetContentZoom(animated: false)
         overlayView.alpha = 0
         placeholderContainer.isHidden = true
 

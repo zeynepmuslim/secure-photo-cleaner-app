@@ -24,6 +24,16 @@ struct MonthItem {
 struct YearSection {
     let year: String
     let months: [MonthItem]
+    /// Reviewed as one `year-YYYY` session. Decided from the whole year, so a status filter
+    /// that leaves a big year with a few months doesn't turn it into a year row.
+    let isSparse: Bool
+
+    init(year: String, months: [MonthItem], isSparse: Bool? = nil) {
+        self.year = year
+        self.months = months
+        self.isSparse = isSparse
+            ?? (months.reduce(0) { $0 + $1.currentPhotoCount } < GeneralConstants.BulkYear.sparseYearThreshold)
+    }
 
     var totalItemCount: Int {
         months.reduce(0) { $0 + $1.currentPhotoCount }

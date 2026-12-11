@@ -659,13 +659,9 @@ final class HomeViewController: UIViewController {
     private func navigateToLargeFiles(monthKey: String?, mediaType: PHAssetMediaType) {
         if let monthKey = monthKey {
             let monthTitle = cardManager.formatMonthKey(monthKey)
-            let vc = MonthReviewViewController(
-                monthTitle: monthTitle,
-                monthKey: monthKey,
-                mediaType: mediaType,
-                filterContext: .largeFiles
-            )
-            vc.navigationSource = .dashboard
+            // Through the filter loading screen, so the deck comes sorted largest first
+            let vc = MonthFilterStatusStore.FilterType.largeFiles.makeViewController(
+                monthTitle: monthTitle, monthKey: monthKey, mediaType: mediaType, navigationSource: .dashboard)
             let tabIndex = mediaType == .video ? 2 : 1
             navigateOnTab(index: tabIndex, pushing: vc)
         } else {
@@ -712,13 +708,9 @@ final class HomeViewController: UIViewController {
 
     private func navigateToLuckyTarget(mediaType: PHAssetMediaType, monthKey: String, filterContext: FilterContext) {
         let monthTitle = cardManager.formatMonthKey(monthKey)
-        let vc = MonthReviewViewController(
-            monthTitle: monthTitle,
-            monthKey: monthKey,
-            mediaType: mediaType,
-            filterContext: filterContext
-        )
-        vc.navigationSource = .luckyPicker
+        // The shared filter route: Eyes Closed and Largest First scan on the loading screen first
+        let vc = MonthFilterStatusStore.FilterType(filterContext: filterContext).makeViewController(
+            monthTitle: monthTitle, monthKey: monthKey, mediaType: mediaType, navigationSource: .luckyPicker)
         let tabIndex = mediaType == .video ? 2 : 1
         navigateOnTab(index: tabIndex, pushing: vc)
     }

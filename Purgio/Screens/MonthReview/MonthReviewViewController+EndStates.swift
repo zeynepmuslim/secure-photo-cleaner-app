@@ -430,13 +430,10 @@ extension MonthReviewViewController {
         let otherBuckets = buckets.filter { $0.key != monthKey }
         guard let picked = otherBuckets.randomElement() else { return }
 
-        let newVC = MonthReviewViewController(
-            monthTitle: picked.title,
-            monthKey: picked.key,
-            mediaType: mediaType,
-            filterContext: filterContext
-        )
-        newVC.navigationSource = navigationSource
+        // The shared filter route, so Eyes Closed and Largest First scan the new month first
+        let newVC = MonthFilterStatusStore.FilterType(filterContext: filterContext).makeViewController(
+            monthTitle: picked.title, monthKey: picked.key, mediaType: mediaType,
+            navigationSource: navigationSource)
         replaceInNavigationStack(with: newVC)
     }
 }

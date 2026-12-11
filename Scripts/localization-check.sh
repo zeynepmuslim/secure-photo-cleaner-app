@@ -1,8 +1,9 @@
 #!/bin/bash
-# Fails the build when an NSLocalizedString key is badly formed or missing from Localizable.xcstrings, or when a
-# catalog entry isn't fully translated (every language the catalog holds, state "translated" or "machine_translated"),
-# in Localizable.xcstrings
-# or in Purgio/Resources/InfoPlist.xcstrings (the permission prompts and the app's name).
+# Fails the build when an NSLocalizedString key is badly formed or missing from Localizable.xcstrings.
+# Warns (without failing) when a catalog entry isn't fully translated (every language the catalog holds, state
+# "translated" or "machine_translated"), in Localizable.xcstrings or in Purgio/Resources/InfoPlist.xcstrings
+# (the permission prompts and the app's name). At runtime a missing translation falls back to English, the
+# development language, so an unfinished language never blocks a build.
 # The catalogs are the source of every string: edit them in Xcode (or have the Xcode agent fill them in).
 # Runs as the "Localization check" build phase of the Purgio target, before Sources.
 # Usage: Scripts/localization-check.sh   (from anywhere; paths resolve from the repo root)
@@ -85,11 +86,15 @@ while IFS= read -r use; do
   fi
 done < "$TMP/uses.txt"
 
+warnings=0
 while IFS= read -r problem; do
   [ -z "$problem" ] && continue
-  echo "$ROOT/${problem%%: *}: error: ${problem#*: }. Translate a language completely or not at all."
-  errors=$((errors + 1))
+  echo "$ROOT/${problem%%: *}: warning: ${problem#*: }. Falls back to English until it's translated."
+  warnings=$((warnings + 1))
 done < "$TMP/untranslated.txt"
+if [ "$warnings" -gt 0 ]; then
+  echo "warning: $warnings untranslated catalog value(s); they show in English. See CLAUDE.md → Localization."
+fi
 
 if [ "$errors" -gt 0 ]; then
   echo "error: $errors localization problem(s). See CLAUDE.md → Localization."

@@ -651,13 +651,8 @@ final class HomeViewController: UIViewController {
 
     private func navigateToSimilarPhotos(monthKey: String?) {
         let monthTitle = monthKey.flatMap { cardManager.formatMonthKey($0) }
-        let vc = SimilarPhotosViewController(
-            assets: nil,
-            monthTitle: monthTitle,
-            monthKey: monthKey,
-            mediaType: .image
-        )
-        vc.navigationSource = .dashboard
+        let vc = SimilarPhotosViewController.makeScan(
+            monthTitle: monthTitle, monthKey: monthKey, mediaType: .image, navigationSource: .dashboard)
         navigateOnTab(index: 1, pushing: vc)
     }
 

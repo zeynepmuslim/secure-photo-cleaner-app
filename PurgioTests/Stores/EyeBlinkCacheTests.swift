@@ -16,6 +16,12 @@ struct EyeBlinkCacheTests {
         let isClosed: Bool
     }
 
+    /// An entry as an earlier build wrote it.
+    private struct SavedEntryFile: Encodable {
+        let id: String
+        let isClosed: Bool
+    }
+
     @Test func resultsSurviveAFreshInstance() async {
         let directory = TemporaryDirectory()
         let detector = EyeBlinkDetector(cacheDirectory: directory.url)
@@ -48,7 +54,7 @@ struct EyeBlinkCacheTests {
         #expect(await detector.getCachedResult(for: "asset-5000") == true)
 
         await detector.flush()
-        let data = try? Data(contentsOf: directory.file("eyeBlinkCache.json"))
+        let data = try? Data(contentsOf: directory.file(EyeBlinkDetector.fileName))
         let saved = data.flatMap { try? JSONDecoder().decode([SavedEntry].self, from: $0) }
         #expect(saved?.count == 5_000)
         #expect(saved?.first?.id == "asset-1")
@@ -72,25 +78,20 @@ struct EyeBlinkCacheTests {
         #expect(await reloaded.getCachedResult(for: "new") == true)
     }
 
-    @Test func legacyDictionaryFileStillLoads() async throws {
+    @Test func thumbnailEraFileIsDeletedNotLoaded() async throws {
         let directory = TemporaryDirectory()
-        try JSONEncoder().encode(["closed": true, "open": false])
-            .write(to: directory.file("eyeBlinkCache.json"))
+        let legacyURL = directory.file("eyeBlinkCache.json")
+        try JSONEncoder().encode([SavedEntryFile(id: "closed", isClosed: true)])
+            .write(to: legacyURL)
 
         let detector = EyeBlinkDetector(cacheDirectory: directory.url)
-        #expect(await detector.getCachedResult(for: "closed") == true)
-        #expect(await detector.getCachedResult(for: "open") == false)
-
-        // The next write moves it to the ordered format.
-        await detector.flush()
-        let data = try Data(contentsOf: directory.file("eyeBlinkCache.json"))
-        let saved = try JSONDecoder().decode([SavedEntry].self, from: data)
-        #expect(Set(saved.map(\.id)) == ["closed", "open"])
+        #expect(await detector.getCachedResult(for: "closed") == nil)
+        #expect(!FileManager.default.fileExists(atPath: legacyURL.path))
     }
 
     @Test func corruptFileLoadsEmpty() async throws {
         let directory = TemporaryDirectory()
-        try Data("{\"a\": 1".utf8).write(to: directory.file("eyeBlinkCache.json"))
+        try Data("{\"a\": 1".utf8).write(to: directory.file(EyeBlinkDetector.fileName))
         let detector = EyeBlinkDetector(cacheDirectory: directory.url)
         #expect(await detector.getCachedResult(for: "a") == nil)
     }

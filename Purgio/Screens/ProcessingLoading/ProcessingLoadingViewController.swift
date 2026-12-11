@@ -17,6 +17,8 @@ private enum Strings {
     static let gettingReadyVideos = NSLocalizedString("processing.gettingReadyVideos", comment: "Before the first result, videos")
     static let openingPhoto = NSLocalizedString("processing.openingPhoto", comment: "Done, the deck is about to open (photos)")
     static let openingVideo = NSLocalizedString("processing.openingVideo", comment: "Done, the deck is about to open (videos)")
+    static let openingSets = NSLocalizedString("processing.openingSets", comment: "Done, the list of similar sets is about to open")
+    static let legendInSets = NSLocalizedString("processing.legendInSets", comment: "Meter legend: photos that sit in a set of similar photos")
 
     static func legendOverThreshold(_ size: String) -> String {
         String(format: NSLocalizedString("processing.legendOverThreshold", comment: "Meter legend: items over a size, e.g. 'Over 60 MB'"), size)
@@ -33,6 +35,14 @@ private enum Strings {
 
     static func scopeLargest(items: String, month: String) -> String {
         String(format: NSLocalizedString("processing.scopeLargest", comment: "Scope line: items, then the month or year"), items, month)
+    }
+
+    static func scopeSimilar(items: String, month: String) -> String {
+        String(format: NSLocalizedString("processing.scopeSimilar", comment: "Scope line: items, then the month or year"), items, month)
+    }
+
+    static func scopeSimilarLibrary(items: String) -> String {
+        String(format: NSLocalizedString("processing.scopeSimilarLibrary", comment: "Scope line for a whole-library scan: items"), items)
     }
 
     static func timeLeftSeconds(_ seconds: Int) -> String {
@@ -57,12 +67,28 @@ private enum Strings {
 // MARK: - Config
 
 struct ProcessingConfig {
+    /// Which of the month's items the filter checks
+    enum AssetFilter {
+        /// Every item, sorted or not (Eyes Closed)
+        case all
+        /// Only items not in the bin, kept or stored (Largest First)
+        case unprocessed
+        /// As `.unprocessed`, but items of a confirmed similar set stay, so it can be undone (Similar)
+        case unprocessedKeepingSimilarUndo
+    }
+
+    /// The filter the screen names (glyph and title)
+    let filterType: MonthFilterStatusStore.FilterType
+    /// The deck's filter when the result is a deck; `.none` for Similar
     let filterContext: FilterContext
     let isFilterResultMode: Bool
+    let assetFilter: AssetFilter
     /// The finds row's name in the meter's legend
     let findsTitle: String
     /// The line under the filter's name: the item count ("57 photos"), then the month or year
     let scopeText: (_ items: String, _ month: String) -> String
+    /// The same line for a whole-library scan (no month); nil for filters that always have one
+    var libraryScopeText: ((_ items: String) -> String)? = nil
     let processAssets: ([PHAsset]) async -> AsyncStream<ProcessingResult>
 
     static func largeFiles(mediaType: PHAssetMediaType) -> ProcessingConfig {
@@ -70,8 +96,10 @@ struct ProcessingConfig {
             ? GeneralConstants.LargeFile.videoHighlightBytes
             : GeneralConstants.LargeFile.photoHighlightBytes
         return ProcessingConfig(
+            filterType: .largeFiles,
             filterContext: .largeFiles,
             isFilterResultMode: false,
+            assetFilter: .unprocessed,
             findsTitle: Strings.legendOverThreshold(highlightBytes.formattedBytes()),
             scopeText: { Strings.scopeLargest(items: $0, month: $1) },
             processAssets: { assets in
@@ -82,8 +110,10 @@ struct ProcessingConfig {
 
     static func eyesClosed() -> ProcessingConfig {
         ProcessingConfig(
+            filterType: .eyesClosed,
             filterContext: .eyesClosed,
             isFilterResultMode: true,
+            assetFilter: .all,
             findsTitle: Strings.legendFound,
             scopeText: { Strings.scopeEyesClosed(items: $0, month: $1) },
             processAssets: { assets in
@@ -91,11 +121,62 @@ struct ProcessingConfig {
             }
         )
     }
+
+    /// Similar & Duplicated: compares the photos close in time and hands the sets to
+    /// `SimilarPhotosViewController`. An empty asset list on a whole-library scan (no month)
+    /// lets the service fetch every photo itself.
+    static func similar() -> ProcessingConfig {
+        ProcessingConfig(
+            filterType: .similar,
+            filterContext: .none,
+            isFilterResultMode: false,
+            assetFilter: .unprocessedKeepingSimilarUndo,
+            findsTitle: Strings.legendInSets,
+            scopeText: { Strings.scopeSimilar(items: $0, month: $1) },
+            libraryScopeText: { Strings.scopeSimilarLibrary(items: $0) },
+            processAssets: { assets in
+                AsyncStream { continuation in
+                    let cancelFlag = SimilarScanCancelFlag()
+                    continuation.onTermination = { _ in cancelFlag.cancel() }
+                    DispatchQueue.main.async {
+                        PhotoSimilarityService.shared.findSimilarPhotos(
+                            assets: assets,
+                            progress: { checked, total, found in
+                                continuation.yield(.progress(ProcessingProgress(current: checked, total: total, found: found)))
+                            },
+                            isCancelled: { cancelFlag.isCancelled },
+                            completion: { groups in
+                                continuation.yield(.similarCompleted(groups))
+                                continuation.finish()
+                            })
+                    }
+                }
+            }
+        )
+    }
 }
 
-/// The loading screen for the slow filters (Eyes Closed, Largest First): the filter's glyph and
+/// Set when the loading screen's stream ends (Cancel, or the screen going away), so the scan stops.
+private final class SimilarScanCancelFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+
+    var isCancelled: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
+    }
+
+    func cancel() {
+        lock.lock()
+        value = true
+        lock.unlock()
+    }
+}
+
+/// The loading screen for the slow filters (Eyes Closed, Largest First, Similar & Duplicated): the filter's glyph and
 /// name lead, a capsule meter shows what's found, checked and left, and Cancel sits beside the
-/// bin on Home's baseline. When the filter is done it replaces itself with the deck.
+/// bin on Home's baseline. When the filter is done it replaces itself with the deck (Similar: its list of sets).
 final class ProcessingLoadingViewController: UIViewController {
 
     enum SplitLayout {
@@ -253,11 +334,14 @@ final class ProcessingLoadingViewController: UIViewController {
 
     private let photoLibraryService = PhotoLibraryService.shared
 
-    private let monthKey: String
+    /// nil: a whole-library scan (Home's dashboard, Similar only)
+    private let monthKey: String?
     private let monthTitle: String
     private let mediaType: PHAssetMediaType
     private let config: ProcessingConfig
     private var assets: [PHAsset] = []
+    /// A year session's preloaded assets as handed over, passed on to Similar for the other filters
+    private var handedOverAssets: [PHAsset]?
     private var shouldFetchAssets = false
     private var didStart = false
     private var fetchTask: Task<Void, Never>?
@@ -267,13 +351,30 @@ final class ProcessingLoadingViewController: UIViewController {
     private var totalCount: Int?
     private var lastProgress: ProcessingProgress?
     /// The finished result, held until this screen is on top (the bin can be open over it)
-    private var completedAssets: [ReviewAsset]?
+    private var completedOutcome: Outcome?
     private var handoverWorkItem: DispatchWorkItem?
     private var announcedPercentIndex = -1
     var navigationSource: NavigationSource = .manual
 
-    private var filterType: MonthFilterStatusStore.FilterType {
-        MonthFilterStatusStore.FilterType(filterContext: config.filterContext)
+    /// What the filter turned up: a deck's assets, or Similar's sets
+    private enum Outcome {
+        case review([ReviewAsset])
+        case similar([SimilarAssetGroup])
+
+        var foundCount: Int {
+            switch self {
+            case .review(let assets): return assets.count
+            case .similar(let groups): return groups.reduce(0) { $0 + $1.assets.count }
+            }
+        }
+    }
+
+    private var filterType: MonthFilterStatusStore.FilterType { config.filterType }
+
+    /// The bin and the scope follow the month; a year or the whole library uses the unfiltered bin
+    private var binMonthKey: String? {
+        guard let monthKey, !monthKey.hasPrefix("year-") else { return nil }
+        return monthKey
     }
 
     private var binController: FloatingBinButtonController? {
@@ -287,12 +388,13 @@ final class ProcessingLoadingViewController: UIViewController {
         self.monthTitle = monthTitle
         self.monthKey = monthKey
         self.assets = assets
+        self.handedOverAssets = assets
         self.mediaType = mediaType
         self.config = config
         super.init(nibName: nil, bundle: nil)
     }
 
-    init(monthTitle: String, monthKey: String, mediaType: PHAssetMediaType, config: ProcessingConfig) {
+    init(monthTitle: String, monthKey: String?, mediaType: PHAssetMediaType, config: ProcessingConfig) {
         self.monthTitle = monthTitle
         self.monthKey = monthKey
         self.mediaType = mediaType
@@ -310,7 +412,7 @@ final class ProcessingLoadingViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .mainBackground
-        title = monthTitle
+        title = monthKey == nil ? filterType.cardTitle(mediaType: mediaType) : monthTitle
         navigationItem.largeTitleDisplayMode = .never
 
         setupUI()
@@ -346,7 +448,7 @@ final class ProcessingLoadingViewController: UIViewController {
         lastSentBinSlot = nil
         updateBinSlot()
 
-        if completedAssets != nil {
+        if completedOutcome != nil {
             // The filter finished while the bin was open over this screen
             scheduleHandover()
         }
@@ -522,11 +624,11 @@ final class ProcessingLoadingViewController: UIViewController {
         applyBinCount(binIds.count)
         binController?.showBinButton()
 
-        guard !binIds.isEmpty, !monthKey.hasPrefix("year-") else { return }
+        guard !binIds.isEmpty, let binMonthKey else { return }
         binCountTask = Task { [weak self] in
             guard let self else { return }
             let count = await self.photoLibraryService.countBinAssets(
-                withLocalIdentifiers: binIds, inMonthKey: self.monthKey)
+                withLocalIdentifiers: binIds, inMonthKey: binMonthKey)
             guard !Task.isCancelled, count != binIds.count else { return }
             await MainActor.run { self.applyBinCount(count) }
         }
@@ -541,8 +643,8 @@ final class ProcessingLoadingViewController: UIViewController {
         }
         binController?.configureBinButton(
             mode: .count(count),
-            monthKey: monthKey,
-            monthTitle: monthTitle,
+            monthKey: binMonthKey,
+            monthTitle: binMonthKey == nil ? nil : monthTitle,
             tapHandler: { [weak self] in self?.handleBinTap() })
     }
 
@@ -557,8 +659,8 @@ final class ProcessingLoadingViewController: UIViewController {
 
     private func handleBinTap() {
         let binVC = DeleteBinViewController()
-        if !monthKey.hasPrefix("year-") {
-            binVC.filterMonthKey = monthKey
+        if let binMonthKey {
+            binVC.filterMonthKey = binMonthKey
             binVC.filterMonthTitle = monthTitle
         }
         navigationController?.pushViewController(binVC, animated: true)
@@ -573,14 +675,18 @@ final class ProcessingLoadingViewController: UIViewController {
 
     // MARK: - Data Loading
 
-    /// Eyes Closed checks every photo; Largest First leaves out what's already sorted.
+    /// Eyes Closed checks every photo; Largest First leaves out what's already sorted, and so does
+    /// Similar, except the photos of sets it can still undo.
     private func unprocessed(_ assets: [PHAsset]) -> [PHAsset] {
-        guard !config.isFilterResultMode else { return assets }
+        guard config.assetFilter != .all else { return assets }
         let binnedSet = Set(DeleteBinStore.shared.loadAssetIds())
         let keptSet = Set(KeptAssetsStore.shared.loadAssetIds())
         let storedSet = Set(WillBeStoredStore.shared.loadAssetIds())
+        let undoableSet = config.assetFilter == .unprocessedKeepingSimilarUndo
+            ? SimilarUndoStore.shared.getAllInvolvedAssetIds() : []
         return assets.filter { asset in
             let id = asset.localIdentifier
+            if undoableSet.contains(id) { return true }
             return !binnedSet.contains(id) && !keptSet.contains(id) && !storedSet.contains(id)
         }
     }
@@ -589,8 +695,13 @@ final class ProcessingLoadingViewController: UIViewController {
         fetchTask?.cancel()
         fetchTask = Task { [weak self] in
             guard let self else { return }
-            let fetchedAssets = await self.photoLibraryService.fetchPhotos(
-                forMonthKey: self.monthKey, mediaType: self.mediaType)
+            let fetchedAssets: [PHAsset]
+            if let monthKey = self.monthKey {
+                fetchedAssets = await self.photoLibraryService.fetchPhotos(
+                    forMonthKey: monthKey, mediaType: self.mediaType)
+            } else {
+                fetchedAssets = await self.photoLibraryService.fetchAllPhotos(mediaType: self.mediaType)
+            }
             guard !Task.isCancelled else { return }
             await MainActor.run {
                 // The stores are main-thread only
@@ -616,7 +727,9 @@ final class ProcessingLoadingViewController: UIViewController {
                 case .progress(let progress):
                     await MainActor.run { self?.handleProgress(progress) }
                 case .completed(let resultAssets):
-                    await MainActor.run { self?.handleCompletion(resultAssets) }
+                    await MainActor.run { self?.handleCompletion(.review(resultAssets)) }
+                case .similarCompleted(let groups):
+                    await MainActor.run { self?.handleCompletion(.similar(groups)) }
                 case .initialBatchReady, .cancelled:
                     break
                 }
@@ -629,7 +742,12 @@ final class ProcessingLoadingViewController: UIViewController {
     /// The scope line names how many items the filter checks, once that's known.
     private func setTotalCount(_ count: Int, animated: Bool) {
         totalCount = count
-        scopeLabel.text = config.scopeText(Strings.itemCount(count, mediaType: mediaType), monthTitle)
+        let items = Strings.itemCount(count, mediaType: mediaType)
+        if monthKey == nil, let libraryScopeText = config.libraryScopeText {
+            scopeLabel.text = libraryScopeText(items)
+        } else {
+            scopeLabel.text = config.scopeText(items, monthTitle)
+        }
         guard scopeLabel.alpha < 1 else { return }
         if animated, view.window != nil {
             UIView.animate(withDuration: Layout.scopeFade) { self.scopeLabel.alpha = 1 }
@@ -639,7 +757,7 @@ final class ProcessingLoadingViewController: UIViewController {
     }
 
     private func handleProgress(_ progress: ProcessingProgress) {
-        guard completedAssets == nil else { return }
+        guard completedOutcome == nil else { return }
         lastProgress = progress
         totalCount = progress.total
         refreshMeter(animated: true)
@@ -653,12 +771,21 @@ final class ProcessingLoadingViewController: UIViewController {
             checked: nil, found: 0, total: totalCount, findsTitle: config.findsTitle,
             footnote: gettingReady, footnoteAccessibility: gettingReady)
 
-        if let completedAssets {
+        if let completedOutcome {
             let total = totalCount ?? 0
             // With nothing to check there's nothing to fill: the starting look, about to hand over
             state.checked = total > 0 ? total : nil
-            state.found = config.isFilterResultMode ? completedAssets.count : (lastProgress?.found ?? 0)
-            let opening = mediaType == .video ? Strings.openingVideo : Strings.openingPhoto
+            switch completedOutcome {
+            case .similar:
+                state.found = completedOutcome.foundCount
+            case .review:
+                state.found = config.isFilterResultMode ? completedOutcome.foundCount : (lastProgress?.found ?? 0)
+            }
+            let opening: String
+            switch completedOutcome {
+            case .similar: opening = Strings.openingSets
+            case .review: opening = mediaType == .video ? Strings.openingVideo : Strings.openingPhoto
+            }
             state.footnote = opening
             state.footnoteAccessibility = opening
         } else if let progress = lastProgress, progress.current > 0 {
@@ -696,9 +823,9 @@ final class ProcessingLoadingViewController: UIViewController {
             notification: .announcement, argument: ScanMeterView.percentText(checked: checked, total: total))
     }
 
-    private func handleCompletion(_ resultAssets: [ReviewAsset]) {
-        guard completedAssets == nil else { return }
-        completedAssets = resultAssets
+    private func handleCompletion(_ outcome: Outcome) {
+        guard completedOutcome == nil else { return }
+        completedOutcome = outcome
         refreshMeter(animated: true)
         cancelButton.isEnabled = false
 
@@ -727,29 +854,42 @@ final class ProcessingLoadingViewController: UIViewController {
     }
 
     private func navigateToResults() {
-        guard let filteredReviewAssets = completedAssets,
+        guard let completedOutcome,
               let navigationController, navigationController.topViewController === self else { return }
         handoverWorkItem = nil
 
-        let reviewVC = MonthReviewViewController(
-            monthTitle: monthTitle,
-            monthKey: monthKey,
-            mediaType: mediaType,
-            filterContext: config.filterContext
-        )
-
-        reviewVC.setPreComputedAssets(filteredReviewAssets)
-        reviewVC.navigationSource = navigationSource
-
-        if config.isFilterResultMode {
-            reviewVC.isFilterResultMode = true
+        let resultVC: UIViewController
+        switch completedOutcome {
+        case .review(let filteredReviewAssets):
+            guard let monthKey else { return }
+            let reviewVC = MonthReviewViewController(
+                monthTitle: monthTitle,
+                monthKey: monthKey,
+                mediaType: mediaType,
+                filterContext: config.filterContext
+            )
+            reviewVC.setPreComputedAssets(filteredReviewAssets)
+            reviewVC.navigationSource = navigationSource
+            if config.isFilterResultMode {
+                reviewVC.isFilterResultMode = true
+            }
+            resultVC = reviewVC
+        case .similar(let groups):
+            let similarVC = SimilarPhotosViewController(
+                assets: handedOverAssets,
+                monthTitle: monthKey == nil ? nil : monthTitle,
+                monthKey: monthKey,
+                mediaType: mediaType)
+            similarVC.navigationSource = navigationSource
+            similarVC.setScanResult(groups, comparedCount: assets.count)
+            resultVC = similarVC
         }
 
         UIView.transition(
             with: navigationController.view, duration: Layout.handoverDissolve,
             options: [.transitionCrossDissolve, .allowUserInteraction]
         ) {
-            self.replaceInNavigationStack(with: reviewVC, animated: false)
+            self.replaceInNavigationStack(with: resultVC, animated: false)
         }
     }
 }
@@ -775,6 +915,11 @@ private struct ProcessingLoadingPreview: UIViewControllerRepresentable {
 @available(iOS 17.0, *)
 #Preview("Eyes Closed") {
     ProcessingLoadingPreview(config: .eyesClosed(), mediaType: .image)
+}
+
+@available(iOS 17.0, *)
+#Preview("Similar") {
+    ProcessingLoadingPreview(config: .similar(), mediaType: .image)
 }
 
 @available(iOS 17.0, *)

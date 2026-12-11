@@ -199,6 +199,68 @@ final class ImageCacheService {
         }
     }
 
+    /// One image for on-device analysis (face checks): a single full-quality delivery, never a degraded
+    /// one, at most `maxPixelSide` pixels on its longer side, never stored in the shared cache.
+    /// `completion` runs once, on `queue`, so heavy work never lands on the main thread.
+    /// `fallsBackToLocalThumbnail`: an iCloud-only photo that can't be downloaded gets the small local
+    /// thumbnail instead of nil (fine for similarity, too coarse for a face check).
+    @discardableResult
+    func requestAnalysisImage(
+        for asset: PHAsset,
+        maxPixelSide: CGFloat,
+        allowNetworkAccess: Bool,
+        fallsBackToLocalThumbnail: Bool = false,
+        queue: DispatchQueue,
+        completion: @escaping (UIImage?) -> Void
+    ) -> PHImageRequestID {
+        let options = PHImageRequestOptions()
+        options.deliveryMode = .highQualityFormat
+        options.isNetworkAccessAllowed = allowNetworkAccess
+        options.isSynchronous = false
+        options.resizeMode = .fast
+
+        options.progressHandler = { _, error, _, _ in
+            if let error = error {
+                iCloudSyncLogger.shared.logDownloadFailed(assetId: asset.localIdentifier, error: error)
+            }
+        }
+
+        return imageManager.requestImage(
+            for: asset,
+            targetSize: CGSize(width: maxPixelSide, height: maxPixelSide),
+            contentMode: .aspectFit,
+            options: options
+        ) { [weak self] image, info in
+            let isInCloud = info?[PHImageResultIsInCloudKey] as? Bool ?? false
+            let isCancelled = (info?[PHImageCancelledKey] as? Bool) ?? false
+            if isInCloud && !allowNetworkAccess && image == nil {
+                iCloudSyncLogger.shared.logBlockedNetworkRequest(
+                    assetId: asset.localIdentifier, reason: "Network access disabled by user")
+            }
+            if let error = info?[PHImageErrorKey] as? Error {
+                iCloudSyncLogger.shared.logDownloadFailed(assetId: asset.localIdentifier, error: error)
+            }
+
+            guard image == nil, isInCloud, !isCancelled, fallsBackToLocalThumbnail, let self else {
+                queue.async { completion(image) }
+                return
+            }
+            let fallbackOptions = PHImageRequestOptions()
+            fallbackOptions.deliveryMode = .fastFormat
+            fallbackOptions.isNetworkAccessAllowed = false
+            fallbackOptions.isSynchronous = false
+            fallbackOptions.resizeMode = .fast
+            self.imageManager.requestImage(
+                for: asset,
+                targetSize: CGSize(width: maxPixelSide, height: maxPixelSide),
+                contentMode: .aspectFit,
+                options: fallbackOptions
+            ) { fallbackImage, _ in
+                queue.async { completion(fallbackImage) }
+            }
+        }
+    }
+
     @available(*, deprecated, message: "use startCaching(assets:quality:screenSize:traitCollection:) instead")
     func startCaching(assets: [PHAsset], quality: ImageQuality, screenSize: CGSize) {
         startCaching(assets: assets, quality: quality, screenSize: screenSize, traitCollection: .current)

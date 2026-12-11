@@ -11,9 +11,7 @@ import UIKit
 // MARK: - Strings
 
 private enum Strings {
-    static let scanningMessage = NSLocalizedString("similarPhotos.scanningMessage", comment: "Scanning for similar photos progress message")
     static let similarPhotosTitle = NSLocalizedString("similarPhotos.title", comment: "Similar photos screen title")
-    static let photosAccessDenied = NSLocalizedString("similarPhotos.photosAccessDenied", comment: "Photos access denied message")
     static func similarPhotosNavTitle(month: String) -> String {
         String(format: NSLocalizedString("similarPhotos.navTitle", comment: "Similar photos nav title with month"), month)
     }
@@ -176,26 +174,6 @@ class SimilarPhotosViewController: UIViewController {
         return view
     }()
 
-    private let activityIndicator: UIActivityIndicatorView = {
-        let indicator = UIActivityIndicatorView(style: .large)
-        indicator.translatesAutoresizingMaskIntoConstraints = false
-        indicator.hidesWhenStopped = true
-        return indicator
-    }()
-
-    private var skeletonListView: SkeletonListView?
-    private let statusLabel: UILabel = {
-        let label = UILabel()
-        label.text = Strings.scanningMessage
-        label.numberOfLines = 0
-        label.textAlignment = .center
-        label.font = .systemFont(ofSize: 16, weight: .medium)
-        label.textColor = .secondaryLabel
-        label.translatesAutoresizingMaskIntoConstraints = false
-        label.isHidden = true
-        return label
-    }()
-
     let emptyStateView: EmptyStateView = {
         let view = EmptyStateView()
         view.translatesAutoresizingMaskIntoConstraints = false
@@ -239,7 +217,12 @@ class SimilarPhotosViewController: UIViewController {
     /// Each set's signature (its sorted asset ids), by index; the list's item ids
     var signatures: [String] = []
     var indexBySignature: [String: Int] = [:]
+    /// A year session's preloaded assets, handed on to its other filters
     var assets: [PHAsset]?
+    /// How many photos the scan compared (the "none found" message); nil before a scan
+    var comparedCount: Int?
+    /// The loading screen's result, applied once the view has loaded
+    private var pendingScanResult: [SimilarAssetGroup]?
     let monthTitle: String?
     let monthKey: String?
     let mediaType: PHAssetMediaType
@@ -315,7 +298,11 @@ class SimilarPhotosViewController: UIViewController {
         }
 
         applyConfirmAllButton()
-        showSkeletonLoading()
+        listContentView.isHidden = true
+        if let pendingScanResult {
+            self.pendingScanResult = nil
+            apply(groups: pendingScanResult)
+        }
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -354,13 +341,6 @@ class SimilarPhotosViewController: UIViewController {
             configureGlobalBinButton()
             updateBinSlot()
             if sizesBySignature.isEmpty { loadSizes() }
-            return
-        }
-
-        if assets != nil {
-            runScan()
-        } else if monthKey != nil {
-            fetchAssetsForScan()
         }
     }
 
@@ -399,8 +379,6 @@ class SimilarPhotosViewController: UIViewController {
         bottomRowStack.addArrangedSubview(confirmAllButton)
         bottomRowStack.addArrangedSubview(binSlotView)
 
-        view.addSubview(activityIndicator)
-        view.addSubview(statusLabel)
         view.addSubview(emptyStateView)
     }
 
@@ -416,16 +394,7 @@ class SimilarPhotosViewController: UIViewController {
             emptyStateView.topAnchor.constraint(equalTo: view.topAnchor),
             emptyStateView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             emptyStateView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            emptyStateView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-
-            activityIndicator.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            activityIndicator.centerYAnchor.constraint(equalTo: view.centerYAnchor, constant: -50),
-
-            statusLabel.topAnchor.constraint(equalTo: activityIndicator.bottomAnchor, constant: 20),
-            statusLabel.leadingAnchor.constraint(
-                equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 2 * GeneralConstants.EdgePadding.content),
-            statusLabel.trailingAnchor.constraint(
-                equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -2 * GeneralConstants.EdgePadding.content)
+            emptyStateView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
 
         setupListConstraint()
@@ -443,29 +412,35 @@ class SimilarPhotosViewController: UIViewController {
         updateBinSlotWidth()
     }
 
-    // MARK: - Data Loading
+    // MARK: - Scan
 
-    private func fetchAssetsForScan() {
-        guard let monthKey = monthKey else { return }
+    /// The screen that scans for similar photos (the filter loading screen), which hands its sets
+    /// to a new `SimilarPhotosViewController` when it's done. Every way into Similar goes
+    /// through here. A year session passes its preloaded assets; a nil month scans the library.
+    static func makeScan(
+        monthTitle: String?, monthKey: String?, mediaType: PHAssetMediaType = .image,
+        yearAssets: [PHAsset]? = nil, navigationSource: NavigationSource = .manual
+    ) -> UIViewController {
+        let loading: ProcessingLoadingViewController
+        if let monthKey, let yearAssets {
+            loading = ProcessingLoadingViewController(
+                monthTitle: monthTitle ?? "", monthKey: monthKey, assets: yearAssets, mediaType: mediaType,
+                config: .similar())
+        } else {
+            loading = ProcessingLoadingViewController(
+                monthTitle: monthTitle ?? "", monthKey: monthKey, mediaType: mediaType, config: .similar())
+        }
+        loading.navigationSource = navigationSource
+        return loading
+    }
 
-        let binnedIds = Set(DeleteBinStore.shared.loadAssetIds())
-        let keptIds = Set(KeptAssetsStore.shared.loadAssetIds())
-        let storedIds = Set(WillBeStoredStore.shared.loadAssetIds())
-        let undoableIds = SimilarUndoStore.shared.getAllInvolvedAssetIds()
-
-        Task {
-            let fetchedAssets = await photoLibraryService.fetchPhotos(forMonthKey: monthKey, mediaType: mediaType)
-
-            self.assets = fetchedAssets.filter { asset in
-                if undoableIds.contains(asset.localIdentifier) {
-                    return true
-                }
-                return !binnedIds.contains(asset.localIdentifier) && !keptIds.contains(asset.localIdentifier)
-                    && !storedIds.contains(asset.localIdentifier)
-            }
-
-            self.statusLabel.text = Strings.scanningMessage
-            self.runScan()
+    /// The loading screen's result: the sets, and how many photos were compared.
+    func setScanResult(_ groups: [SimilarAssetGroup], comparedCount: Int) {
+        self.comparedCount = comparedCount
+        if isViewLoaded {
+            apply(groups: groups)
+        } else {
+            pendingScanResult = groups
         }
     }
 
@@ -473,141 +448,80 @@ class SimilarPhotosViewController: UIViewController {
         return group.assets.map { $0.localIdentifier }.sorted().joined(separator: "|")
     }
 
-    private func showSkeletonLoading() {
-        activityIndicator.stopAnimating()
-        statusLabel.isHidden = true
-        listContentView.isHidden = true
-
-        if skeletonListView == nil {
-            let skeleton = SkeletonListView(rowCount: 5)
-            skeleton.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(skeleton)
-            self.skeletonListView = skeleton
-
-            // Its sides follow the list's: the safe area and the rail
-            NSLayoutConstraint.activate([
-                skeleton.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-                skeleton.leadingAnchor.constraint(equalTo: collectionView.leadingAnchor),
-                skeleton.trailingAnchor.constraint(equalTo: collectionView.trailingAnchor),
-                skeleton.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-            ])
+    /// Shows the scan's sets: the best photo kept and the rest in the bin, sets confirmed on an
+    /// earlier visit restored as confirmed, or the "none found" state.
+    private func apply(groups: [SimilarAssetGroup]) {
+        AppLog.breadcrumb(.similar, "scan result")
+        guard !groups.isEmpty else {
+            showEmptyState()
+            return
         }
 
-        skeletonListView?.isHidden = false
-        skeletonListView?.startAnimating()
-    }
-
-    func hideSkeletonLoading() {
-        skeletonListView?.stopAnimating()
-        skeletonListView?.isHidden = true
-        activityIndicator.stopAnimating()
-        statusLabel.isHidden = true
-    }
-
-    func startScan() {
-        AppLog.breadcrumb(.similar, "scan start")
-        hideEmptyState()
-        showSkeletonLoading()
-
-        let status = PHPhotoLibrary.authorizationStatus()
-        if status == .authorized || status == .limited {
-            runScan()
-        } else if status == .notDetermined {
-            PHPhotoLibrary.requestAuthorization { [weak self] newStatus in
-                if newStatus == .authorized || newStatus == .limited {
-                    DispatchQueue.main.async {
-                        self?.runScan()
-                    }
-                } else {
-                    DispatchQueue.main.async {
-                        self?.showPermissionError()
-                    }
-                }
-            }
-        } else {
-            showPermissionError()
+        if let monthKey {
+            MonthFilterStatusStore.shared.markFilterNotFinished(monthKey: monthKey, filter: .similar)
         }
-    }
+        similarGroups = groups
+        signatures = groups.map { getSignature(for: $0) }
+        indexBySignature = Dictionary(
+            signatures.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
 
-    private func runScan() {
-        PhotoSimilarityService.shared.findSimilarPhotos(assets: assets) { [weak self] groups in
-            guard let self = self else { return }
-            self.hideSkeletonLoading()
-            self.activityIndicator.stopAnimating()
-            self.statusLabel.isHidden = true
-
-            guard !groups.isEmpty else {
-                self.showEmptyState()
-                return
+        // The best photo stays, the rest go to the bin, until the user says otherwise
+        setStates.removeAll()
+        for (index, group) in groups.enumerated() {
+            var states: [String: SimilarPhotoState] = [:]
+            for asset in group.assets {
+                states[asset.localIdentifier] =
+                    asset.localIdentifier == group.bestAsset?.localIdentifier ? .keep : .delete
             }
+            setStates[index] = states
+        }
 
-            if let monthKey = self.monthKey {
-                MonthFilterStatusStore.shared.markFilterNotFinished(monthKey: monthKey, filter: .similar)
-            }
-            self.similarGroups = groups
-            self.signatures = groups.map { self.getSignature(for: $0) }
-            self.indexBySignature = Dictionary(
-                self.signatures.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        processedGroupIndexes.removeAll()
+        processedActions.removeAll()
+        confirmedThisVisit.removeAll()
+        sizesBySignature.removeAll()
 
-            // The best photo stays, the rest go to the bin, until the user says otherwise
-            self.setStates.removeAll()
-            for (index, group) in groups.enumerated() {
-                var states: [String: SimilarPhotoState] = [:]
-                for asset in group.assets {
-                    states[asset.localIdentifier] =
-                        asset.localIdentifier == group.bestAsset?.localIdentifier ? .keep : .delete
-                }
-                self.setStates[index] = states
-            }
+        // Sets confirmed on an earlier visit come back confirmed, with what was chosen then
+        for (index, group) in groups.enumerated() {
+            guard let persisted = SimilarUndoStore.shared.getAction(forGroupSignature: signatures[index])
+            else { continue }
 
-            self.processedGroupIndexes.removeAll()
-            self.processedActions.removeAll()
-            self.confirmedThisVisit.removeAll()
-            self.sizesBySignature.removeAll()
+            let deletedAssets = group.assets.filter { persisted.deletedIds.contains($0.localIdentifier) }
+            let keptAssets = group.assets.filter { persisted.keptIds.contains($0.localIdentifier) }
+            let storedAssets = group.assets.filter { persisted.storedIds.contains($0.localIdentifier) }
 
-            // Sets confirmed on an earlier visit come back confirmed, with what was chosen then
-            for (index, group) in groups.enumerated() {
-                guard let persisted = SimilarUndoStore.shared.getAction(forGroupSignature: self.signatures[index])
-                else { continue }
+            processedActions[index] = UndoAction(
+                groupIndex: index,
+                deletedAssets: deletedAssets,
+                keptAssets: keptAssets,
+                storedAssets: storedAssets)
+            processedGroupIndexes.insert(index)
 
-                let deletedAssets = group.assets.filter { persisted.deletedIds.contains($0.localIdentifier) }
-                let keptAssets = group.assets.filter { persisted.keptIds.contains($0.localIdentifier) }
-                let storedAssets = group.assets.filter { persisted.storedIds.contains($0.localIdentifier) }
+            var states = setStates[index] ?? [:]
+            deletedAssets.forEach { states[$0.localIdentifier] = .delete }
+            keptAssets.forEach { states[$0.localIdentifier] = .keep }
+            storedAssets.forEach { states[$0.localIdentifier] = .store }
+            setStates[index] = states
+        }
 
-                self.processedActions[index] = UndoAction(
-                    groupIndex: index,
-                    deletedAssets: deletedAssets,
-                    keptAssets: keptAssets,
-                    storedAssets: storedAssets)
-                self.processedGroupIndexes.insert(index)
+        showList()
+        loadSizes()
 
-                var states = self.setStates[index] ?? [:]
-                deletedAssets.forEach { states[$0.localIdentifier] = .delete }
-                keptAssets.forEach { states[$0.localIdentifier] = .keep }
-                storedAssets.forEach { states[$0.localIdentifier] = .store }
-                self.setStates[index] = states
-            }
+        if let monthKey {
+            let similarKey = "\(monthKey)_similar"
+            let totalSimilarPhotos = groups.reduce(0) { $0 + $1.assets.count }
 
-            self.showList()
-            self.loadSizes()
-
-            if let monthKey = self.monthKey {
-                let similarKey = "\(monthKey)_similar"
-                let totalSimilarPhotos = groups.reduce(0) { $0 + $1.assets.count }
-
-                let current = ReviewProgressStore.shared.getProgress(
-                    forMonthKey: similarKey, mediaType: self.mediaType)
-                ReviewProgressStore.shared.saveProgress(
-                    forMonthKey: similarKey,
-                    mediaType: self.mediaType,
-                    currentIndex: current.currentIndex,
-                    reviewedCount: current.reviewedCount,
-                    deletedCount: current.deletedCount,
-                    keptCount: current.keptCount,
-                    storedCount: current.storedCount,
-                    originalTotalCount: totalSimilarPhotos
-                )
-            }
+            let current = ReviewProgressStore.shared.getProgress(forMonthKey: similarKey, mediaType: mediaType)
+            ReviewProgressStore.shared.saveProgress(
+                forMonthKey: similarKey,
+                mediaType: mediaType,
+                currentIndex: current.currentIndex,
+                reviewedCount: current.reviewedCount,
+                deletedCount: current.deletedCount,
+                keptCount: current.keptCount,
+                storedCount: current.storedCount,
+                originalTotalCount: totalSimilarPhotos
+            )
         }
     }
 
@@ -663,13 +577,6 @@ class SimilarPhotosViewController: UIViewController {
         }
         return asset.resourceMetadata().fileSize
     }
-
-    private func showPermissionError() {
-        hideSkeletonLoading()
-        activityIndicator.stopAnimating()
-        statusLabel.text = Strings.photosAccessDenied
-        statusLabel.isHidden = false
-    }
 }
 
 
@@ -696,7 +603,8 @@ extension SimilarPhotosViewController: UICollectionViewDelegate {
 
     @available(iOS 17.0, *)
     #Preview {
-        UINavigationController(
-            rootViewController: SimilarPhotosViewController(assets: [], monthTitle: "January", monthKey: "2024-01"))
+        let similar = SimilarPhotosViewController(monthTitle: "January", monthKey: "2024-01")
+        similar.setScanResult([], comparedCount: 0)
+        return UINavigationController(rootViewController: similar)
     }
 #endif

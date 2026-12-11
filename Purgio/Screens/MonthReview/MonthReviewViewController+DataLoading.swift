@@ -92,6 +92,8 @@ extension MonthReviewViewController {
 
                     case .completed(let assets):
                         processedAssets = assets
+                    case .similarCompleted:
+                        break
                     case .cancelled:
                         return
                     }

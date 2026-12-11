@@ -143,8 +143,6 @@ extension SimilarPhotosViewController {
     /// Nothing similar: the stamp, how much was compared, the month's other open filters,
     /// Continue and "Scan again" (board "Empty & finished states · A + B").
     func showEmptyState() {
-        hideSkeletonLoading()
-
         if let monthKey = monthKey {
             MonthFilterStatusStore.shared.markFilterFinished(monthKey: monthKey, filter: .similar)
         }
@@ -166,7 +164,7 @@ extension SimilarPhotosViewController {
                 if showTryAnother {
                     self?.tryAnotherMonth()
                 } else {
-                    self?.startScan()
+                    self?.scanAgain()
                 }
             })
 
@@ -225,9 +223,9 @@ extension SimilarPhotosViewController {
     /// "We compared 92 photos in August 2025…"; a whole-library scan counts the library's photos.
     private func emptyStateMessage() -> String {
         if let monthTitle {
-            return Strings.noneMessage(count: assets?.count ?? 0, month: monthTitle)
+            return Strings.noneMessage(count: comparedCount ?? assets?.count ?? 0, month: monthTitle)
         }
-        if let count = assets?.count {
+        if let count = comparedCount ?? assets?.count {
             return Strings.noneMessageLibrary(count: count)
         }
         if let buckets = photoLibraryService.getCachedMonthBuckets(mediaType: mediaType) {
@@ -268,14 +266,19 @@ extension SimilarPhotosViewController {
         let otherBuckets = buckets.filter { $0.key != monthKey }
         guard let picked = otherBuckets.randomElement() else { return }
 
-        let newVC = SimilarPhotosViewController(
-            assets: nil,
-            monthTitle: picked.title,
-            monthKey: picked.key,
-            mediaType: mediaType
-        )
-        newVC.navigationSource = navigationSource
+        let newVC = SimilarPhotosViewController.makeScan(
+            monthTitle: picked.title, monthKey: picked.key, mediaType: mediaType,
+            navigationSource: navigationSource)
+        replaceInNavigationStack(with: newVC)
+    }
 
+    /// Scans the same month (or year, or the library) again, through the loading screen.
+    private func scanAgain() {
+        AppLog.breadcrumb(.similar, "scan again")
+        let isYear = monthKey?.hasPrefix("year-") == true
+        let newVC = SimilarPhotosViewController.makeScan(
+            monthTitle: monthTitle, monthKey: monthKey, mediaType: mediaType,
+            yearAssets: isYear ? assets : nil, navigationSource: navigationSource)
         replaceInNavigationStack(with: newVC)
     }
 }

@@ -167,8 +167,8 @@ extension MonthFilterStatusStore.FilterType {
         }
     }
 
-    /// The screen that reviews this filter: Similar has its own, Largest First and Eyes Closed go
-    /// through the processing screen, everything else is the deck. A year session hands over its
+    /// The screen that reviews this filter: Similar, Largest First and Eyes Closed go through the
+    /// processing screen (Similar then opens its own list), everything else is the deck. A year session hands over its
     /// preloaded assets (`yearAssets`); a month's screens fetch their own.
     func makeViewController(
         monthTitle: String, monthKey: String, mediaType: PHAssetMediaType,
@@ -176,10 +176,9 @@ extension MonthFilterStatusStore.FilterType {
     ) -> UIViewController {
         switch self {
         case .similar:
-            let similar = SimilarPhotosViewController(
-                assets: yearAssets, monthTitle: monthTitle, monthKey: monthKey, mediaType: mediaType)
-            similar.navigationSource = navigationSource
-            return similar
+            return SimilarPhotosViewController.makeScan(
+                monthTitle: monthTitle, monthKey: monthKey, mediaType: mediaType,
+                yearAssets: yearAssets, navigationSource: navigationSource)
         case .largeFiles, .eyesClosed:
             let config: ProcessingConfig = self == .largeFiles ? .largeFiles(mediaType: mediaType) : .eyesClosed()
             let loading: ProcessingLoadingViewController

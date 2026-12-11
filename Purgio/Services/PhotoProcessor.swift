@@ -20,6 +20,8 @@ enum ProcessingResult {
     case progress(ProcessingProgress)
     case initialBatchReady([ReviewAsset])
     case completed([ReviewAsset])
+    /// The Similar scan's result: its sets of similar photos
+    case similarCompleted([SimilarAssetGroup])
     case cancelled
 }
 
@@ -66,9 +68,11 @@ actor PhotoProcessor {
         }
     }
 
+    /// Progress goes out at most every `progressMinimumGap` seconds (and for the last item): a size
+    /// read is quick, and a main-thread meter update per item kept the loading screen busy.
     func processAssetsForLargeFiles(
         _ assets: [PHAsset],
-        progressInterval: Int = 1
+        progressMinimumGap: TimeInterval = 0.1
     ) -> AsyncStream<ProcessingResult> {
         AsyncStream { continuation in
             Task {
@@ -76,6 +80,7 @@ actor PhotoProcessor {
                 let total = assets.count
                 // Only feeds the loading screen's count; the result is still every item by size
                 var overThresholdCount = 0
+                var lastProgressTime: TimeInterval = 0
 
                 for (index, asset) in assets.enumerated() {
                     if Task.isCancelled {
@@ -93,7 +98,9 @@ actor PhotoProcessor {
                         overThresholdCount += 1
                     }
 
-                    if (index + 1) % progressInterval == 0 || index == total - 1 {
+                    let now = ProcessInfo.processInfo.systemUptime
+                    if now - lastProgressTime >= progressMinimumGap || index == total - 1 {
+                        lastProgressTime = now
                         continuation.yield(.progress(ProcessingProgress(current: index + 1, total: total, found: overThresholdCount)))
                     }
                 }

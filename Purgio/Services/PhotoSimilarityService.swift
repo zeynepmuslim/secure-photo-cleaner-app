@@ -17,8 +17,20 @@ class PhotoSimilarityService {
     
     private let timeIntervalThreshold: TimeInterval = 120 // 2 minutes window for grouping
     private let similarityDistanceThreshold: Float = 10.0
+    /// The longest side, in pixels, of the image each feature print is made from.
+    private let analysisPixelSide: CGFloat = 256
     
-    func findSimilarPhotos(assets: [PHAsset]? = nil, completion: @escaping ([SimilarAssetGroup]) -> Void) {
+    /// Groups the assets (every photo in the library when nil) into sets of similar photos.
+    /// `progress` is called on main as photos are checked (at most every 0.1 s, and once at the
+    /// end): how many are checked, out of how many, and how many sit in a set so far.
+    /// `isCancelled` is asked between batches; once it says yes the scan stops and `completion`
+    /// never runs.
+    func findSimilarPhotos(
+        assets: [PHAsset]? = nil,
+        progress: ((_ checked: Int, _ total: Int, _ found: Int) -> Void)? = nil,
+        isCancelled: (() -> Bool)? = nil,
+        completion: @escaping ([SimilarAssetGroup]) -> Void
+    ) {
         #if DEBUG
 //        print("SIMILAR PHOTOS DETECTION STARTED")
         #endif
@@ -42,44 +54,45 @@ class PhotoSimilarityService {
                 }
             }
 
+            let tracker = ScanProgressTracker(total: assetsToProcess.count, handler: progress)
+
             guard !assetsToProcess.isEmpty else {
-                DispatchQueue.main.async { completion([]) }
+                DispatchQueue.main.async {
+                    tracker.finish()
+                    completion([])
+                }
                 return
             }
 
             let clusters = self.clusterAssetsByDate(assets: assetsToProcess)
 
+            // A photo with no neighbor in time has nothing to compare with: it's checked already
+            let loneCount = clusters.reduce(0) { $0 + ($1.count < 2 ? $1.count : 0) }
+            tracker.add(checked: loneCount)
+
             var similarGroups: [SimilarAssetGroup] = []
-            let similarGroupsLock = NSLock()
 
-            let group = DispatchGroup()
-
-            for cluster in clusters {
-                if cluster.count < 2 { continue }
-
-                group.enter()
-                self.processClusterInBatches(cluster) { groups in
-                    if !groups.isEmpty {
-                        similarGroupsLock.lock()
-                        similarGroups.append(contentsOf: groups)
-                        similarGroupsLock.unlock()
-                    }
-                    group.leave()
-                }
+            for cluster in clusters where cluster.count >= 2 {
+                if isCancelled?() == true { return }
+                let groups = self.processClusterInBatches(
+                    cluster, tracker: tracker, isCancelled: isCancelled)
+                if isCancelled?() == true { return }
+                similarGroups.append(contentsOf: groups)
+                tracker.add(found: groups.reduce(0) { $0 + $1.assets.count })
             }
-
-            group.wait()
 
             #if DEBUG
 //            print("[PhotoSimilarity] total scan took \(Int((CFAbsoluteTimeGetCurrent() - scanStart) * 1000))ms for \(assetsToProcess.count) assets → \(similarGroups.count) groups")
             #endif
 
             DispatchQueue.main.async {
+                guard isCancelled?() != true else { return }
+                tracker.finish()
                 completion(similarGroups)
             }
         }
     }
-    
+
     // MARK: - Step 1: Clustering
     
     /// Groups assets that are close in time
@@ -112,73 +125,67 @@ class PhotoSimilarityService {
     }
     
     // MARK: - Step 2: Vision Processing
-    private func processClusterInBatches(_ assets: [PHAsset], completion: @escaping ([SimilarAssetGroup]) -> Void) {
+    private func processClusterInBatches(
+        _ assets: [PHAsset], tracker: ScanProgressTracker, isCancelled: (() -> Bool)?
+    ) -> [SimilarAssetGroup] {
         let batchSize = 5
 
         var observations: [String: VNFeaturePrintObservation] = [:]
         let observationsQueue = DispatchQueue(label: "com.purgio.observations", attributes: .concurrent)
 
-        var completedAssets = Set<String>()
-        let completedAssetsLock = NSLock()
-
-        let targetSize = CGSize(width: 128, height: 128)
-
-        let group = DispatchGroup()
+        // One full-quality image per photo, never the degraded preview PhotoKit sends first
+        // (about 120 px), which the feature prints used to be made from.
+        let analysisQueue = DispatchQueue.global(qos: .userInitiated)
+        let allowNetworkAccess = SettingsStore.shared.allowInternetAccess
 
         #if DEBUG
-//        print("PhotoSimilarity: Processing \(assets.count) assets in batches of \(batchSize), target size: \(targetSize)")
+//        print("PhotoSimilarity: Processing \(assets.count) assets in batches of \(batchSize), target size: \(analysisPixelSide)")
         #endif
 
         for batchStart in stride(from: 0, to: assets.count, by: batchSize) {
+            if isCancelled?() == true { return [] }
             let batchEnd = min(batchStart + batchSize, assets.count)
             let batch = Array(assets[batchStart..<batchEnd])
+            // Its own group, so a late reply from a timed-out batch can't release the next one early
+            let group = DispatchGroup()
 
             autoreleasepool {
                 for asset in batch {
                     group.enter()
                     let assetId = asset.localIdentifier
 
-                    ImageCacheService.shared.loadImage(
+                    ImageCacheService.shared.requestAnalysisImage(
                         for: asset,
-                        quality: .thumbnail,
-                        screenSize: targetSize,
-                        allowNetworkAccess: SettingsStore.shared.allowInternetAccess
-                    ) { image, _, isDegraded in
-                        completedAssetsLock.lock()
-                        let alreadyCompleted = completedAssets.contains(assetId)
-                        if !alreadyCompleted {
-                            completedAssets.insert(assetId)
-                        }
-                        completedAssetsLock.unlock()
-
-                        guard !alreadyCompleted else { return }
-
-                        guard let image = image, let cgImage = image.cgImage else {
+                        maxPixelSide: analysisPixelSide,
+                        allowNetworkAccess: allowNetworkAccess,
+                        fallsBackToLocalThumbnail: true,
+                        queue: analysisQueue
+                    ) { image in
+                        defer {
+                            tracker.add(checked: 1)
                             group.leave()
-                            return
                         }
+                        guard let cgImage = image?.cgImage else { return }
 
-                        // Dispatch Vision processing to background — PHImageManager may deliver on main thread
-                        DispatchQueue.global(qos: .userInitiated).async {
-                            autoreleasepool {
-                                let request = VNGenerateImageFeaturePrintRequest()
-                                #if targetEnvironment(simulator)
-                                request.usesCPUOnly = true
-                                #endif
+                        autoreleasepool {
+                            let request = VNGenerateImageFeaturePrintRequest()
+                            #if targetEnvironment(simulator)
+                            request.usesCPUOnly = true
+                            #endif
 
-                                let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
-                                do {
-                                    try handler.perform([request])
-                                    if let observation = request.results?.first as? VNFeaturePrintObservation {
-                                        observationsQueue.async(flags: .barrier) {
-                                            observations[asset.localIdentifier] = observation
-                                        }
+                            let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+                            do {
+                                try handler.perform([request])
+                                if let observation = request.results?.first as? VNFeaturePrintObservation {
+                                    observationsQueue.async(flags: .barrier) {
+                                        observations[assetId] = observation
                                     }
-                                } catch {
-                                    print("Vision failed for asset \(asset.localIdentifier): \(error)")
                                 }
+                            } catch {
+                                #if DEBUG
+                                print("[PhotoSimilarity] Vision failed: \(error)")
+                                #endif
                             }
-                            group.leave()
                         }
                     }
                 }
@@ -205,7 +212,7 @@ class PhotoSimilarityService {
 //        print("PhotoSimilarity: Released \(obsCount) observations, found \(groups.count) similar groups")
         #endif
         
-        completion(groups)
+        return groups
     }
     
     // MARK: - Step 3: Comparison
@@ -260,5 +267,49 @@ class PhotoSimilarityService {
         }
         
         return groups
+    }
+}
+
+// MARK: - Scan progress
+
+/// Counts what a scan has checked and found, and hands it to the caller on main, at most every
+/// `minimumGap` seconds (a meter update per photo kept the loading screen busy).
+private final class ScanProgressTracker {
+    private let total: Int
+    private let handler: ((_ checked: Int, _ total: Int, _ found: Int) -> Void)?
+    private let minimumGap: TimeInterval = 0.1
+    private let lock = NSLock()
+    private var checked = 0
+    private var found = 0
+    private var lastSent: TimeInterval = 0
+
+    init(total: Int, handler: ((_ checked: Int, _ total: Int, _ found: Int) -> Void)?) {
+        self.total = total
+        self.handler = handler
+    }
+
+    func add(checked newlyChecked: Int = 0, found newlyFound: Int = 0) {
+        guard let handler else { return }
+        lock.lock()
+        checked = min(total, checked + newlyChecked)
+        found += newlyFound
+        let now = CFAbsoluteTimeGetCurrent()
+        guard now - lastSent >= minimumGap else {
+            lock.unlock()
+            return
+        }
+        lastSent = now
+        let snapshot = (checked, total, found)
+        lock.unlock()
+        DispatchQueue.main.async { handler(snapshot.0, snapshot.1, snapshot.2) }
+    }
+
+    /// The last report: everything checked. Called on main.
+    func finish() {
+        guard let handler else { return }
+        lock.lock()
+        let found = self.found
+        lock.unlock()
+        handler(total, total, found)
     }
 }

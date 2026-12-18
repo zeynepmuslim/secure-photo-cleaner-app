@@ -1,0 +1,50 @@
+name: Translation issue
+description: A wrong, awkward or missing translation in the app.
+title: "[Translation] "
+labels: ["translation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping Purgio read well in your language. You don't need to touch any files: describe what you saw and it gets fixed in the app's string catalog.
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options:
+        - English
+        - Turkish
+        - Other (a language the app doesn't have yet)
+    validations:
+      required: true
+  - type: input
+    id: screen
+    attributes:
+      label: Where in the app
+      description: The screen or sheet, e.g. "Delete Bin", "Settings → Reminders", "the month's filter cards".
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: Current text
+      description: The text as the app shows it.
+    validations:
+      required: true
+  - type: textarea
+    id: suggested
+    attributes:
+      label: Suggested text
+      description: What it should say. If you're not sure, explain what feels off.
+    validations:
+      required: true
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: Optional. Drag an image here.
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Optional. Settings → About.

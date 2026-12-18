@@ -33,6 +33,12 @@ final class UndoHistoryManager {
 
     private let fileManager = FileManager.default
     private static let historyFileName = "undoHistory.json"
+
+    /// How much history is kept. Undo only needs the recent steps, and the whole file is rewritten
+    /// on every save, so an unbounded history turned into hundreds of MB of disk writes a day.
+    static let maxActionsPerSession = 100
+    static let maxSessions = 10
+    private static let saveDelay: TimeInterval = 2.0
     private var saveWorkItem: DispatchWorkItem?
 
     private let historyFileURL: URL
@@ -68,6 +74,7 @@ final class UndoHistoryManager {
                 self.sessionActions[keyString] = []
                 self._currentSessionId = UUID()
             }
+            self._pruneSessions(keeping: keyString)
         }
 
         notifyChanges()
@@ -93,6 +100,9 @@ final class UndoHistoryManager {
             )
 
             actions.append(newAction)
+            if actions.count > Self.maxActionsPerSession {
+                actions.removeFirst(actions.count - Self.maxActionsPerSession)
+            }
             self.sessionActions[keyString] = actions
 
             self.scheduleSave()
@@ -248,7 +258,7 @@ final class UndoHistoryManager {
             self?.performSave()
         }
         saveWorkItem = workItem
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 1.0, execute: workItem)
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + Self.saveDelay, execute: workItem)
     }
 
     #if DEBUG
@@ -304,24 +314,38 @@ final class UndoHistoryManager {
 
     // MARK: - Cleanup
 
-    private func cleanupOldSessions(maxSessions: Int = 50) {
+    /// Trims a history loaded from an older, unbounded file down to the limits.
+    private func cleanupOldSessions() {
         queue.async(flags: .barrier) {
-            guard self.sessionActions.count > maxSessions else { return }
-
-            // Oldest first by each session's latest action; an empty session has nothing to undo,
-            // so it counts as the oldest and goes first.
-            let sorted = self.sessionActions
-                .map { key, actions -> (String, Date) in
-                    (key, actions.map(\.timestamp).max() ?? .distantPast)
-                }
-                .sorted { $0.1 < $1.1 }
-
-            let removeCount = self.sessionActions.count - maxSessions
-            for (key, _) in sorted.prefix(removeCount) {
-                self.sessionActions.removeValue(forKey: key)
+            let before = self.sessionActions
+            for (key, actions) in self.sessionActions where actions.count > Self.maxActionsPerSession {
+                self.sessionActions[key] = Array(actions.suffix(Self.maxActionsPerSession))
             }
-            self.scheduleSave()
+            self._pruneSessions(keeping: nil)
+            if self.sessionActions.count != before.count
+                || self.sessionActions.values.map(\.count).reduce(0, +) != before.values.map(\.count).reduce(0, +) {
+                self.scheduleSave()
+            }
         }
+    }
+
+    /// Keeps at most `maxSessions` sessions: empty ones go first, then the oldest by latest action.
+    /// `keeping` (the session being opened) is never removed. Call inside a barrier.
+    private func _pruneSessions(keeping kept: String?) {
+        guard sessionActions.count > Self.maxSessions else { return }
+
+        let sorted = sessionActions
+            .filter { $0.key != kept }
+            .map { key, actions -> (String, Date) in
+                (key, actions.map(\.timestamp).max() ?? .distantPast)
+            }
+            .sorted { $0.1 < $1.1 }
+
+        let removeCount = sessionActions.count - Self.maxSessions
+        for (key, _) in sorted.prefix(removeCount) {
+            sessionActions.removeValue(forKey: key)
+        }
+        scheduleSave()
     }
 
     /// Get statistics about actions in the current session

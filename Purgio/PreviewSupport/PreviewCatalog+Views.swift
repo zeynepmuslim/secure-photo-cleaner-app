@@ -244,6 +244,42 @@ extension PreviewCatalog {
         return PreviewSamples.pinnedWidth(card)
     }
 
+    static let settingsInfoCardView = ViewPreviewGroup(name: "SettingsInfoCardView", states: [
+        ViewPreview(name: "Privacy", size: CGSize(width: 394, height: 150)) {
+            settingsInfoCard(SettingsInfoCardConfig(
+                iconName: "lock.shield", iconColor: .systemBlue,
+                title: Strings.privacyTitle, subtitle: Strings.privacyText))
+        },
+        ViewPreview(name: "Store", size: CGSize(width: 394, height: 150)) {
+            settingsInfoCard(SettingsInfoCardConfig(
+                iconName: "archivebox.fill", iconColor: .systemYellow,
+                title: Strings.storeTitle, subtitle: Strings.storeText))
+        },
+        ViewPreview(name: "Transparency", size: CGSize(width: 394, height: 190)) {
+            settingsInfoCard(SettingsInfoCardConfig(
+                iconName: "checkmark.shield.fill", iconColor: .systemGreen,
+                title: Strings.transparencyTitle, subtitle: Strings.transparencyText,
+                themeColor: .systemGreen, buttonTitle: Strings.viewSourceCode, buttonImageName: "GitHub_Invertocat"))
+        },
+        ViewPreview(name: "Support", size: CGSize(width: 394, height: 190)) {
+            settingsInfoCard(SettingsInfoCardConfig(
+                iconName: "heart.fill", iconColor: .tipJarRed100,
+                title: Strings.supportTitle, subtitle: Strings.supportText,
+                themeColor: .tipJarRed100, buttonTitle: Strings.supportButton, buttonIconName: "sparkles"))
+        },
+        ViewPreview(name: "Language", size: CGSize(width: 394, height: 174)) {
+            settingsInfoCard(SettingsInfoCardConfig(
+                iconName: "globe", iconColor: .systemBlue,
+                title: Strings.languageTitle, subtitle: Bundle.main.appLanguageList,
+                themeColor: .systemBlue, buttonTitle: Strings.languageButton, buttonIconName: "gear"))
+        }
+    ])
+
+    @MainActor
+    private static func settingsInfoCard(_ config: SettingsInfoCardConfig) -> UIView {
+        PreviewSamples.pinnedWidth(SettingsInfoCardView(config: config))
+    }
+
     // MARK: - Storage
 
     static let storageAnalysisLiteView = ViewPreviewGroup(name: "StorageAnalysisLiteView", states: [
@@ -385,9 +421,21 @@ private enum Strings {
     static let photosTitle = NSLocalizedString("home.photosTitle", comment: "")
     static let videosTitle = NSLocalizedString("home.videosTitle", comment: "")
     static let available = NSLocalizedString("storageAnalysis.available", comment: "")
+    static let privacyTitle = NSLocalizedString("settings.privacyTitle", comment: "")
+    static let privacyText = NSLocalizedString("settings.privacyText", comment: "")
+    static let storeTitle = NSLocalizedString("settings.storeTitle", comment: "")
+    static let storeText = NSLocalizedString("settings.storeText", comment: "")
+    static let transparencyTitle = NSLocalizedString("settings.transparencyTitle", comment: "")
+    static let transparencyText = NSLocalizedString("settings.transparencyText", comment: "")
+    static let viewSourceCode = NSLocalizedString("settings.viewSourceCode", comment: "")
+    static let supportTitle = NSLocalizedString("settings.supportTitle", comment: "")
+    static let supportText = NSLocalizedString("settings.supportText", comment: "")
+    static let supportButton = NSLocalizedString("settings.supportButton", comment: "")
+    static let languageTitle = NSLocalizedString("settings.languageTitle", comment: "")
+    static let languageButton = NSLocalizedString("settings.languageButton", comment: "")
 
     static func yearItemsCount(_ count: Int) -> String {
-        String(format: NSLocalizedString("yearCell.itemsCount", comment: ""), count)
+        String.localizedStringWithFormat(NSLocalizedString("yearCell.itemsCount", comment: ""), count)
     }
 
     static func photosToReview(_ count: Int) -> String {

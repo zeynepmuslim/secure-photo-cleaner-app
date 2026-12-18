@@ -17,6 +17,11 @@ extension Notification.Name {
 private enum Strings {
     static let deleteAll = NSLocalizedString("mainTabBar.deleteAll", comment: "Delete All button title")
     static let delete = CommonStrings.delete
+    static func deleteWithCount(_ count: Int) -> String {
+        String.localizedStringWithFormat(
+            NSLocalizedString("mainTabBar.deleteWithCount", comment: "Delete Bin's edit-mode delete button with the selected count, e.g. 'Delete (3)'"),
+            count)
+    }
 }
 
 // MARK: - FloatingBinButtonController Protocol
@@ -26,7 +31,8 @@ enum BinButtonPlacement: Equatable {
     /// Floating at the trailing bottom (wide on Delete Bin).
     case standard
     /// A slot a screen lays out in its own bottom row, in window coordinates
-    /// (MonthReview held sideways on the iPhone Duo's inner display, and MonthFilterCards' bottom row).
+    /// (MonthReview held sideways on the iPhone Duo's inner display, MonthFilterCards' bottom row,
+    /// and Delete Bin's edit row, where the wide "Delete" sits beside Remove).
     /// `showsTitle` puts "Bin" before the count, for a slot wide enough to hold it.
     /// `matchesHeight` makes the button as tall as the slot (SimilarPhotos' 50pt row on short
     /// columns); otherwise it keeps its standard height.
@@ -268,6 +274,7 @@ extension MainTabBarController: UITabBarControllerDelegate {
     }
 
     func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
+        AppLog.breadcrumb(.navigation, "tab \(selectedIndex)")
         // Visibility depends on the tab now selected
         updateVisibility(immediate: true)
     }
@@ -299,6 +306,9 @@ extension MainTabBarController: UITabBarControllerDelegate {
         _ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool
     ) {
         isTransitioning = false
+        if viewController !== lastShownViewController {
+            AppLog.breadcrumb(.navigation, "show \(type(of: viewController)) (depth \(navigationController.viewControllers.count))")
+        }
         lastShownViewController = viewController
 
         if !(viewController is DeleteBinViewController) {
@@ -354,13 +364,22 @@ extension MainTabBarController: UITabBarControllerDelegate {
         else { return }
 
         isDeleteBinEditing = isEditMode
+        // In Delete Bin's edit row the button sits in the row's slot; only its title changes
+        if isBinButtonInSlot {
+            let title = isEditMode
+                ? editDeleteTitle(selectedCount: selectedCount, width: binSlotWidthConstraint?.constant ?? 0)
+                : Strings.deleteAll
+            setWideBinTitle(title, enabled: !isEditMode || selectedCount > 0)
+            return
+        }
         if isEditMode {
             // Deactivate leading first, then activate width
             binButtonLeadingConstraint?.isActive = false
             binButtonTrailingConstraint?.isActive = true
             binButtonFixedWidthConstraint?.constant = editModeHalfWidth
             binButtonFixedWidthConstraint?.isActive = true
-            setWideBinTitle(Strings.delete, enabled: selectedCount > 0)
+            setWideBinTitle(
+                editDeleteTitle(selectedCount: selectedCount, width: editModeHalfWidth), enabled: selectedCount > 0)
         } else {
             // Deactivate width BEFORE activating leading to avoid conflict
             binButtonFixedWidthConstraint?.isActive = false
@@ -372,6 +391,13 @@ extension MainTabBarController: UITabBarControllerDelegate {
         UIView.animate(withDuration: 0.25, delay: 0, options: .curveEaseInOut) {
             self.view.layoutIfNeeded()
         }
+    }
+
+    /// "Delete (N)" while items are selected, when it fits the button; else "Delete"
+    private func editDeleteTitle(selectedCount: Int, width: CGFloat) -> String {
+        guard selectedCount > 0 else { return Strings.delete }
+        let counted = Strings.deleteWithCount(selectedCount)
+        return binButton.wideTitleFits(counted, width: width) ? counted : Strings.delete
     }
 
     /// Half of the width the button is laid out in (content guide on iOS 26+,
@@ -629,6 +655,13 @@ extension MainTabBarController: FloatingBinButtonController {
                     service.getPendingCount { count in
                         self?.showConfirmation("Bekleyen bildirim: \(count)")
                     }
+                })
+
+            sheet.addAction(
+                UIAlertAction(title: "Crash testi (exception)", style: .destructive) { _ in
+                    // Checks the crash recorder: relaunch and Home offers the report
+                    AppLog.breadcrumb(.app, "dev menu: test crash")
+                    NSException(name: .internalInconsistencyException, reason: "Dev menu test crash", userInfo: nil).raise()
                 })
 
             sheet.addAction(

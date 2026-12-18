@@ -8,6 +8,70 @@
 import Foundation
 import Photos
 
+// MARK: - Strings
+
+private enum Strings {
+    static let monthSinceCleanup1 = NSLocalizedString("reminder.monthSinceCleanup1", comment: "Notification: over a month since cleanup")
+    static let monthSinceCleanup2 = NSLocalizedString("reminder.monthSinceCleanup2", comment: "Notification: photos piling up")
+    static let monthSinceCleanup3 = NSLocalizedString("reminder.monthSinceCleanup3", comment: "Notification: month without cleaning")
+    static func binHasItems1(count: Int) -> String {
+        String.localizedStringWithFormat(NSLocalizedString("reminder.binHasItems1", comment: "Notification: bin has items, clear now"), count)
+    }
+    static func binHasItems2(count: Int) -> String {
+        String.localizedStringWithFormat(NSLocalizedString("reminder.binHasItems2", comment: "Notification: items waiting in bin"), count)
+    }
+    static func binHasItems3(count: Int) -> String {
+        String.localizedStringWithFormat(NSLocalizedString("reminder.binHasItems3", comment: "Notification: items ready to delete"), count)
+    }
+    static func lastCleanedCount(count: Int) -> String {
+        String.localizedStringWithFormat(NSLocalizedString("reminder.lastCleanedCount", comment: "Notification: last cleaned count challenge"), count)
+    }
+    static func freedLastTime(size: String) -> String {
+        String(format: NSLocalizedString("reminder.freedLastTime", comment: "Notification: freed space last time"), size)
+    }
+    static func potentialSavings(size: String) -> String {
+        String(format: NSLocalizedString("reminder.potentialSavings", comment: "Notification: potential savings"), size)
+    }
+    static func savedLastTime(size: String) -> String {
+        String(format: NSLocalizedString("reminder.savedLastTime", comment: "Notification: saved space last time"), size)
+    }
+    static func daysInactive(days: Int) -> String {
+        String.localizedStringWithFormat(NSLocalizedString("reminder.daysInactive", comment: "Notification: days since last review"), days)
+    }
+    static func inProgressMonth(percent: Int, month: String) -> String {
+        String(format: NSLocalizedString("reminder.inProgressMonth", comment: "Notification: in-progress month with percent"), percent, month)
+    }
+    static func reviewStreak(days: Int) -> String {
+        String.localizedStringWithFormat(NSLocalizedString("reminder.reviewStreak", comment: "Notification: review streak days"), days)
+    }
+    static let similarPhotosOverdue = NSLocalizedString("reminder.similarPhotosOverdue", comment: "Notification: similar photos waiting")
+    static func totalSaved(size: String) -> String {
+        String(format: NSLocalizedString("reminder.totalSaved", comment: "Notification: total saved so far"), size)
+    }
+    static func totalDeleted(count: Int) -> String {
+        String.localizedStringWithFormat(NSLocalizedString("reminder.totalDeleted", comment: "Notification: total deleted photos"), count)
+    }
+    static func totalReviewed(count: Int) -> String {
+        String.localizedStringWithFormat(NSLocalizedString("reminder.totalReviewed", comment: "Notification: total reviewed photos"), count)
+    }
+
+    enum Title {
+        static let monthSinceCleanup = NSLocalizedString("notification.title.monthSinceCleanup", comment: "Reminder notification title")
+        static let binHasItems = NSLocalizedString("notification.title.binHasItems", comment: "Reminder notification title")
+        static let lastCleanedCount = NSLocalizedString("notification.title.lastCleanedCount", comment: "Reminder notification title")
+        static let freedLastTime = NSLocalizedString("notification.title.freedLastTime", comment: "Reminder notification title")
+        static let potentialSavings = NSLocalizedString("notification.title.potentialSavings", comment: "Reminder notification title")
+        static let savedLastTime = NSLocalizedString("notification.title.savedLastTime", comment: "Reminder notification title")
+        static let daysInactive = NSLocalizedString("notification.title.daysInactive", comment: "Reminder notification title")
+        static let inProgressMonth = NSLocalizedString("notification.title.inProgressMonth", comment: "Reminder notification title")
+        static let reviewStreak = NSLocalizedString("notification.title.reviewStreak", comment: "Reminder notification title")
+        static let similarPhotosOverdue = NSLocalizedString("notification.title.similarPhotosOverdue", comment: "Reminder notification title")
+        static let totalSaved = NSLocalizedString("notification.title.totalSaved", comment: "Reminder notification title")
+        static let totalDeleted = NSLocalizedString("notification.title.totalDeleted", comment: "Reminder notification title")
+        static let totalReviewed = NSLocalizedString("notification.title.totalReviewed", comment: "Reminder notification title")
+    }
+}
+
 struct ReminderEntry {
     let title: String
     let body: String
@@ -317,49 +381,49 @@ final class ReminderDataCenter {
             days >= 30
         {
             let options = [
-                NSLocalizedString("reminder.monthSinceCleanup1", comment: "Notification: over a month since cleanup"),
-                NSLocalizedString("reminder.monthSinceCleanup2", comment: "Notification: photos piling up"),
-                NSLocalizedString("reminder.monthSinceCleanup3", comment: "Notification: month without cleaning"),
+                Strings.monthSinceCleanup1,
+                Strings.monthSinceCleanup2,
+                Strings.monthSinceCleanup3,
             ]
-            entries.append(makeEntry(titleKey: "notification.title.monthSinceCleanup", body: options.randomElement()!))
+            entries.append(makeEntry(title: Strings.Title.monthSinceCleanup, body: options.randomElement()!))
         }
 
         // Signal 2: Bin has items
         if binCount > 0 {
             let count = binCount
             let options = [
-                String.localizedStringWithFormat(NSLocalizedString("reminder.binHasItems1", comment: "Notification: bin has items, clear now"), count),
-                String.localizedStringWithFormat(NSLocalizedString("reminder.binHasItems2", comment: "Notification: items waiting in bin"), count),
-                String.localizedStringWithFormat(NSLocalizedString("reminder.binHasItems3", comment: "Notification: items ready to delete"), count),
+                Strings.binHasItems1(count: count),
+                Strings.binHasItems2(count: count),
+                Strings.binHasItems3(count: count),
             ]
-            entries.append(makeEntry(titleKey: "notification.title.binHasItems", body: options.randomElement()!))
+            entries.append(makeEntry(title: Strings.Title.binHasItems, body: options.randomElement()!))
         }
 
         // Signal 3: Last cleaned count
         if lastCleanedCount > 0 {
-            let body = String.localizedStringWithFormat(NSLocalizedString("reminder.lastCleanedCount", comment: "Notification: last cleaned count challenge"), lastCleanedCount)
-            entries.append(makeEntry(titleKey: "notification.title.lastCleanedCount", body: body))
+            let body = Strings.lastCleanedCount(count: lastCleanedCount)
+            entries.append(makeEntry(title: Strings.Title.lastCleanedCount, body: body))
         }
 
         // Signal 4: Last cleaned bytes
         if lastCleanedBytes > 0 {
-            let formatted = lastCleanedBytes.formattedBytes(allowedUnits: [.useMB, .useGB])
-            let body = String(format: NSLocalizedString("reminder.freedLastTime", comment: "Notification: freed space last time"), formatted)
-            entries.append(makeEntry(titleKey: "notification.title.freedLastTime", body: body))
+            let formatted = lastCleanedBytes.formattedBytes()
+            let body = Strings.freedLastTime(size: formatted)
+            entries.append(makeEntry(title: Strings.Title.freedLastTime, body: body))
         }
 
         // Signal 5: Potential savings
         if lastPotentialSavingsBytes > 0 {
-            let formatted = lastPotentialSavingsBytes.formattedBytes(allowedUnits: [.useMB, .useGB])
-            let body = String(format: NSLocalizedString("reminder.potentialSavings", comment: "Notification: potential savings"), formatted)
-            entries.append(makeEntry(titleKey: "notification.title.potentialSavings", body: body))
+            let formatted = lastPotentialSavingsBytes.formattedBytes()
+            let body = Strings.potentialSavings(size: formatted)
+            entries.append(makeEntry(title: Strings.Title.potentialSavings, body: body))
         }
 
         // Signal 6: Storage saved last time
         if lastStorageSavedBytes > 0 {
-            let formatted = lastStorageSavedBytes.formattedBytes(allowedUnits: [.useMB, .useGB])
-            let body = String(format: NSLocalizedString("reminder.savedLastTime", comment: "Notification: saved space last time"), formatted)
-            entries.append(makeEntry(titleKey: "notification.title.savedLastTime", body: body))
+            let formatted = lastStorageSavedBytes.formattedBytes()
+            let body = Strings.savedLastTime(size: formatted)
+            entries.append(makeEntry(title: Strings.Title.savedLastTime, body: body))
         }
 
         // Signal 7: 7+ days inactive
@@ -367,8 +431,8 @@ final class ReminderDataCenter {
             let days = daysSince(date: lastReviewDate, now: now),
             days >= 7
         {
-            let body = String.localizedStringWithFormat(NSLocalizedString("reminder.daysInactive", comment: "Notification: days since last review"), days)
-            entries.append(makeEntry(titleKey: "notification.title.daysInactive", body: body))
+            let body = Strings.daysInactive(days: days)
+            entries.append(makeEntry(title: Strings.Title.daysInactive, body: body))
         }
 
         // Signal 8: In-progress month
@@ -378,14 +442,14 @@ final class ReminderDataCenter {
         {
             let percent = Int(progress * 100)
             let displayMonth = formattedMonthName(monthKey)
-            let body = String(format: NSLocalizedString("reminder.inProgressMonth", comment: "Notification: in-progress month with percent"), percent, displayMonth)
-            entries.append(makeEntry(titleKey: "notification.title.inProgressMonth", body: body))
+            let body = Strings.inProgressMonth(percent: percent, month: displayMonth)
+            entries.append(makeEntry(title: Strings.Title.inProgressMonth, body: body))
         }
 
         // Signal 9: Review streak
         if lastReviewStreakDays >= 3 {
-            let body = String(format: NSLocalizedString("reminder.reviewStreak", comment: "Notification: review streak days"), lastReviewStreakDays)
-            entries.append(makeEntry(titleKey: "notification.title.reviewStreak", body: body))
+            let body = Strings.reviewStreak(days: lastReviewStreakDays)
+            entries.append(makeEntry(title: Strings.Title.reviewStreak, body: body))
         }
 
         // Signal 10: Similar photos overdue
@@ -393,26 +457,26 @@ final class ReminderDataCenter {
             let days = daysSince(date: lastSimilarReviewDate, now: now),
             days >= 14
         {
-            let body = NSLocalizedString("reminder.similarPhotosOverdue", comment: "Notification: similar photos waiting")
-            entries.append(makeEntry(titleKey: "notification.title.similarPhotosOverdue", body: body))
+            let body = Strings.similarPhotosOverdue
+            entries.append(makeEntry(title: Strings.Title.similarPhotosOverdue, body: body))
         }
 
         // Motivational signals from all-time stats
 
         if stats.spaceSavedBytes > 0 {
-            let formatted = stats.spaceSavedBytes.formattedBytes(allowedUnits: [.useMB, .useGB])
-            let body = String(format: NSLocalizedString("reminder.totalSaved", comment: "Notification: total saved so far"), formatted)
-            entries.append(makeEntry(titleKey: "notification.title.totalSaved", body: body))
+            let formatted = stats.spaceSavedBytes.formattedBytes()
+            let body = Strings.totalSaved(size: formatted)
+            entries.append(makeEntry(title: Strings.Title.totalSaved, body: body))
         }
 
         if stats.totalDeleted > 0 {
-            let body = String(format: NSLocalizedString("reminder.totalDeleted", comment: "Notification: total deleted photos"), stats.totalDeleted)
-            entries.append(makeEntry(titleKey: "notification.title.totalDeleted", body: body))
+            let body = Strings.totalDeleted(count: stats.totalDeleted)
+            entries.append(makeEntry(title: Strings.Title.totalDeleted, body: body))
         }
 
         if stats.totalReviewed >= 50 {
-            let body = String(format: NSLocalizedString("reminder.totalReviewed", comment: "Notification: total reviewed photos"), stats.totalReviewed)
-            entries.append(makeEntry(titleKey: "notification.title.totalReviewed", body: body))
+            let body = Strings.totalReviewed(count: stats.totalReviewed)
+            entries.append(makeEntry(title: Strings.Title.totalReviewed, body: body))
         }
 
         if entries.isEmpty {
@@ -422,8 +486,8 @@ final class ReminderDataCenter {
         return entries.shuffled()
     }
 
-    private func makeEntry(titleKey: String, body: String) -> ReminderEntry {
-        ReminderEntry(title: NSLocalizedString(titleKey, comment: ""), body: body)
+    private func makeEntry(title: String, body: String) -> ReminderEntry {
+        ReminderEntry(title: title, body: body)
     }
 
     func exampleMessagesForAllSignals() -> [String] {   // onşy investigate the possibale messages, just for print

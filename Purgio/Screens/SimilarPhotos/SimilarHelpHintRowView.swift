@@ -11,6 +11,11 @@ import UIKit
 
 private enum Strings {
     static let done = NSLocalizedString("similarHelp.hintDone", comment: "VoiceOver: a help hint the user has already done")
+    static func hint(lead: String, text: String) -> String {
+        String(format: NSLocalizedString(
+            "similarHelp.hintFormat", comment: "A help hint: 1 is the bold lead, 2 the rest (no space between them in Chinese)"),
+            lead, text)
+    }
 }
 
 /// One hint of the Similar Photos help sheet: a small colored capsule with a glyph and one
@@ -112,22 +117,23 @@ final class SimilarHelpHintRowView: UIView {
             systemName: systemImage,
             withConfiguration: UIImage.SymbolConfiguration(pointSize: Layout.glyphSize, weight: .bold))
 
+        let line = Strings.hint(lead: lead, text: text)
         let attributed = NSMutableAttributedString(
-            string: lead,
-            attributes: [
-                .font: UIFont.systemFont(ofSize: Layout.fontSize, weight: .semibold),
-                .foregroundColor: UIColor.label
-            ])
-        attributed.append(NSAttributedString(
-            string: " " + text,
+            string: line,
             attributes: [
                 .font: UIFont.systemFont(ofSize: Layout.fontSize),
                 .foregroundColor: UIColor.secondaryLabel
-            ]))
+            ])
+        let leadRange = (line as NSString).range(of: lead)
+        if leadRange.location != NSNotFound {
+            attributed.addAttributes(
+                [.font: UIFont.systemFont(ofSize: Layout.fontSize, weight: .semibold), .foregroundColor: UIColor.label],
+                range: leadRange)
+        }
         textLabel.attributedText = attributed
 
         isAccessibilityElement = true
-        baseAccessibilityLabel = lead + " " + text
+        baseAccessibilityLabel = line
         accessibilityLabel = baseAccessibilityLabel
     }
 

@@ -9,6 +9,18 @@ import UIKit
 
 final class PhotoThumbnailCell: UICollectionViewCell {
 
+    /// The corner marks: the iCloud badge (bottom trailing) and a video's chip (bottom leading).
+    private enum Layout {
+        static let badgeInset: CGFloat = 6
+        static let badgeSize: CGFloat = 24
+        static let badgeToChip: CGFloat = 4
+        static let chipHeight: CGFloat = 18
+        static let chipCornerRadius: CGFloat = chipHeight / 2
+        static let chipPadding: CGFloat = 6
+        static let glyphToDuration: CGFloat = 3
+        static let glyphPointSize: CGFloat = 9
+    }
+
     let imageView: UIImageView = {
         let imageView = UIImageView()
         imageView.contentMode = .scaleAspectFill
@@ -59,6 +71,40 @@ final class PhotoThumbnailCell: UICollectionViewCell {
         return imageView
     }()
 
+    /// A video's mark, as Photos shows it: a play glyph and the duration in the bottom leading
+    /// corner (the iCloud badge keeps the trailing one); white on a dark chip in both appearances
+    private let videoChip: UIView = {
+        let view = UIView()
+        view.translatesAutoresizingMaskIntoConstraints = false
+        view.backgroundColor = UIColor.black.withAlphaComponent(0.5)
+        view.layer.cornerRadius = Layout.chipCornerRadius
+        view.layer.cornerCurve = .continuous
+        view.isHidden = true
+        return view
+    }()
+
+    private let videoGlyph: UIImageView = {
+        let imageView = UIImageView()
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        imageView.image = UIImage(systemName: "play.fill")?.withConfiguration(
+            UIImage.SymbolConfiguration(pointSize: Layout.glyphPointSize, weight: .bold)
+        )
+        imageView.tintColor = .white
+        imageView.contentMode = .center
+        imageView.setContentHuggingPriority(.required, for: .horizontal)
+        imageView.isAccessibilityElement = false
+        return imageView
+    }()
+
+    private let videoDurationLabel: UILabel = {
+        let label = UILabel()
+        label.translatesAutoresizingMaskIntoConstraints = false
+        label.font = .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+        label.textColor = .white
+        label.setContentCompressionResistancePriority(.required, for: .horizontal)
+        return label
+    }()
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         setupUI()
@@ -74,6 +120,9 @@ final class PhotoThumbnailCell: UICollectionViewCell {
         contentView.addSubview(overlayView)
         contentView.addSubview(checkmarkView)
         contentView.addSubview(iCloudBadge)
+        contentView.addSubview(videoChip)
+        videoChip.addSubview(videoGlyph)
+        videoChip.addSubview(videoDurationLabel)
     }
 
     private func setupConstraint() {
@@ -93,10 +142,22 @@ final class PhotoThumbnailCell: UICollectionViewCell {
             checkmarkView.widthAnchor.constraint(equalToConstant: 32),
             checkmarkView.heightAnchor.constraint(equalToConstant: 32),
 
-            iCloudBadge.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -6),
-            iCloudBadge.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -6),
-            iCloudBadge.widthAnchor.constraint(equalToConstant: 24),
-            iCloudBadge.heightAnchor.constraint(equalToConstant: 24)
+            iCloudBadge.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -Layout.badgeInset),
+            iCloudBadge.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -Layout.badgeInset),
+            iCloudBadge.widthAnchor.constraint(equalToConstant: Layout.badgeSize),
+            iCloudBadge.heightAnchor.constraint(equalToConstant: Layout.badgeSize),
+
+            videoChip.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: Layout.badgeInset),
+            videoChip.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -Layout.badgeInset),
+            videoChip.heightAnchor.constraint(equalToConstant: Layout.chipHeight),
+            videoChip.trailingAnchor.constraint(lessThanOrEqualTo: iCloudBadge.leadingAnchor, constant: -Layout.badgeToChip),
+
+            videoGlyph.leadingAnchor.constraint(equalTo: videoChip.leadingAnchor, constant: Layout.chipPadding),
+            videoGlyph.centerYAnchor.constraint(equalTo: videoChip.centerYAnchor),
+
+            videoDurationLabel.leadingAnchor.constraint(equalTo: videoGlyph.trailingAnchor, constant: Layout.glyphToDuration),
+            videoDurationLabel.trailingAnchor.constraint(equalTo: videoChip.trailingAnchor, constant: -Layout.chipPadding),
+            videoDurationLabel.centerYAnchor.constraint(equalTo: videoChip.centerYAnchor)
         ])
     }
 
@@ -111,12 +172,19 @@ final class PhotoThumbnailCell: UICollectionViewCell {
         iCloudBadge.isHidden = !show
     }
 
+    /// A video's duration in m:ss ("0:32"); nil (photos) hides the mark
+    func setVideoDuration(_ duration: String?) {
+        videoDurationLabel.text = duration
+        videoChip.isHidden = duration == nil
+    }
+
     override func prepareForReuse() {
         super.prepareForReuse()
         imageView.image = nil
         representedAssetIdentifier = nil
         isSelected = false
         iCloudBadge.isHidden = true
+        setVideoDuration(nil)
     }
 }
 

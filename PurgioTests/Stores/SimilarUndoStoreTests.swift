@@ -52,7 +52,7 @@ struct SimilarUndoStoreTests {
         #expect(restored?.keptIds == ["c"])
     }
 
-    @Test func entriesOlderThanThirtyDaysArePrunedAtInit() async throws {
+    @Test func entriesOlderThanThirtyDaysArePrunedAtInit() throws {
         let directory = TemporaryDirectory()
         let file = directory.file("similarUndo.json")
         let saved = [action("old", kept: ["o"], daysAgo: 31), action("recent", kept: ["r"], daysAgo: 1)]
@@ -62,10 +62,43 @@ struct SimilarUndoStoreTests {
         #expect(store.getAction(forGroupSignature: "old") == nil)
         #expect(store.getAction(forGroupSignature: "recent") != nil)
 
-        // The prune is written back after the store's debounce.
-        try await Task.sleep(nanoseconds: 800_000_000)
+        store.flush()
         let onDisk = try JSONDecoder().decode([PersistedUndoAction].self, from: Data(contentsOf: file))
         #expect(onDisk.map(\.groupSignature) == ["recent"])
+    }
+
+    @Test func savingKeepsOnlyTheNewestSets() throws {
+        let directory = TemporaryDirectory()
+        let limit = SimilarUndoStore.maxActions
+        let store = SimilarUndoStore(directory: directory.url)
+        for index in 0..<(limit + 3) {
+            store.saveAction(action("set-\(index)", kept: ["k\(index)"]))
+        }
+        #expect(store.getAction(forGroupSignature: "set-2") == nil)
+        #expect(store.getAction(forGroupSignature: "set-3") != nil)
+        #expect(store.getAction(forGroupSignature: "set-\(limit + 2)") != nil)
+
+        store.flush()
+        let onDisk = try JSONDecoder().decode(
+            [PersistedUndoAction].self, from: Data(contentsOf: directory.file("similarUndo.json")))
+        #expect(onDisk.count == limit)
+    }
+
+    @Test func loadingTrimsAnOversizedFileToTheNewestSets() throws {
+        let directory = TemporaryDirectory()
+        let limit = SimilarUndoStore.maxActions
+        // Newest first on disk, so the trim has to sort by time rather than drop the file's head.
+        let saved = (0..<(limit + 10)).map { index in
+            PersistedUndoAction(
+                groupSignature: "set-\(index)", deletedIds: [], keptIds: ["k\(index)"], storedIds: [],
+                timestamp: Date().addingTimeInterval(-Double(index) * 60))
+        }
+        try JSONEncoder().encode(saved).write(to: directory.file("similarUndo.json"))
+
+        let store = SimilarUndoStore(directory: directory.url)
+        #expect(store.getAction(forGroupSignature: "set-0") != nil)
+        #expect(store.getAction(forGroupSignature: "set-\(limit - 1)") != nil)
+        #expect(store.getAction(forGroupSignature: "set-\(limit)") == nil)
     }
 
     @Test func corruptFileLoadsEmpty() throws {

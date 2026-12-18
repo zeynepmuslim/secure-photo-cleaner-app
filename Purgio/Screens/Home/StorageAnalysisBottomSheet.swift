@@ -25,7 +25,7 @@ private enum Strings {
     static let placeholder = "–"
 
     static func progressLabel(phase: String, progress: Int) -> String {
-        String(format: NSLocalizedString("storageSheet.progressLabel", comment: "Progress label, e.g. 'Photos... 45%%'"), phase.capitalized, progress)
+        CommonStrings.scanProgress(phase: phase, progress: progress)
     }
     static func lastAnalyzed(date: String) -> String {
         String(format: NSLocalizedString("storageAnalysis.lastAnalyzed", comment: "Last analyzed date"), date)
@@ -704,7 +704,10 @@ final class StorageAnalysisBottomSheet: UIViewController {
     }
 
     private static func format(_ bytes: Int64) -> String {
-        bytes.formattedBytes(allowedUnits: [.useGB, .useMB])
+        // Under 1 MB (decimal, as `.file` counts) GB/MB only would read "0.0 MB": a small
+        // video reads "7 KB" and zero "0 KB", as everywhere
+        guard bytes >= 1_000_000 else { return bytes.formattedBytes() }
+        return bytes.formattedBytes(allowedUnits: [.useGB, .useMB])
     }
 
     private func setFigure(used: Int64?, total: Int64?) {
@@ -731,7 +734,7 @@ final class StorageAnalysisBottomSheet: UIViewController {
     }
 
     private func setSavedVisible(_ visible: Bool, bytes: Int64) {
-        let value = Self.format(bytes)
+        let value = bytes.formattedBytes()
         savedValueLabel.text = value
         savedCard.accessibilityLabel = "\(Strings.saved), \(value)"
         if savedCard.isHidden == visible { savedCard.isHidden = !visible }

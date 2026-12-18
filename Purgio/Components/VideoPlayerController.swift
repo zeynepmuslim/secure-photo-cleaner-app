@@ -35,6 +35,9 @@ final class VideoPlayerController {
         static let defaultGap: CGFloat = 12
         /// `.bar`: between the scrubber and the time labels beside it.
         static let sliderGap: CGFloat = 10
+        /// `.overlay`: the sound button inside the 50pt bar.
+        static let overlayMuteButtonSize: CGFloat = 34
+        static let overlayMuteButtonInset: CGFloat = 8
         static let previewSize = CGSize(width: 128, height: 72)
     }
 
@@ -82,6 +85,10 @@ final class VideoPlayerController {
     private(set) var playerLayer: AVPlayerLayer?
 
     var isPlaying: Bool { _isPlaying }
+
+    /// The user hid the play button and the controls with a tap on the video
+    /// (`setHiddenByUser(_:animated:)`); auto-hide and the owner's restores leave them hidden.
+    private(set) var isHiddenByUser = false
 
     var onStateChanged: ((PlaybackState) -> Void)?
     var onPlayTappedWithoutPlayer: (() -> Void)?
@@ -187,6 +194,13 @@ final class VideoPlayerController {
     private let configuration: Configuration
     private var player: AVPlayer?
     private var timeObserver: Any?
+    /// The player `timeObserver` was added to: AVPlayer throws when asked to remove another player's observer
+    private var timeObserverPlayer: AVPlayer?
+    /// The pending `requestPlayerItem`, cancelled by `cleanup()` so a late reply can't build a second player
+    private var videoRequestID: PHImageRequestID?
+    private weak var videoRequestManager: PHImageManager?
+    /// Bumped by `cleanup()`; a load's reply is dropped when it no longer matches
+    private var loadGeneration = 0
     private var statusObservation: NSKeyValueObservation?
     private var endOfPlaybackObserver: NSObjectProtocol?
     private var _isPlaying = false
@@ -213,7 +227,8 @@ final class VideoPlayerController {
         controlsContainer.contentView.addSubview(progressSlider)
         controlsContainer.contentView.addSubview(currentTimeLabel)
         controlsContainer.contentView.addSubview(durationLabel)
-        
+        controlsContainer.contentView.addSubview(muteButton)
+
         playPauseButton.imageView?.layer.zPosition = 1
 
         playPauseButton.addTarget(self, action: #selector(handlePlayPauseTap), for: .touchUpInside)
@@ -240,10 +255,17 @@ final class VideoPlayerController {
             currentTimeLabel.leadingAnchor.constraint(equalTo: controlsContainer.leadingAnchor, constant: 12),
             currentTimeLabel.centerYAnchor.constraint(equalTo: controlsContainer.centerYAnchor),
 
-            durationLabel.trailingAnchor.constraint(equalTo: controlsContainer.trailingAnchor, constant: -12),
-            durationLabel.centerYAnchor.constraint(equalTo: controlsContainer.centerYAnchor)
+            durationLabel.trailingAnchor.constraint(equalTo: muteButton.leadingAnchor, constant: -8),
+            durationLabel.centerYAnchor.constraint(equalTo: controlsContainer.centerYAnchor),
+
+            muteButton.trailingAnchor.constraint(
+                equalTo: controlsContainer.trailingAnchor, constant: -SplitLayout.overlayMuteButtonInset),
+            muteButton.centerYAnchor.constraint(equalTo: controlsContainer.centerYAnchor),
+            muteButton.widthAnchor.constraint(equalToConstant: SplitLayout.overlayMuteButtonSize),
+            muteButton.heightAnchor.constraint(equalToConstant: SplitLayout.overlayMuteButtonSize)
         ]
         NSLayoutConstraint.activate(overlayInternalConstraints)
+        muteButton.layer.cornerRadius = SplitLayout.overlayMuteButtonSize / 2
     }
 
     private static func makeCapsule() -> UIVisualEffectView {
@@ -357,6 +379,7 @@ final class VideoPlayerController {
             playPauseButton.backgroundColor = .white
             playPauseButton.tintColor = .black
             playPauseButton.layer.cornerRadius = SplitLayout.buttonSize / 2
+            muteButton.layer.cornerRadius = SplitLayout.buttonSize / 2
 
         case .bar:
             NSLayoutConstraint.deactivate(overlayInternalConstraints + splitInternalConstraints + [
@@ -417,6 +440,7 @@ final class VideoPlayerController {
             playPauseButton.backgroundColor = .white
             playPauseButton.tintColor = .black
             playPauseButton.layer.cornerRadius = SplitLayout.buttonSize / 2
+            muteButton.layer.cornerRadius = SplitLayout.buttonSize / 2
 
         case .overlay:
             hideScrubPreview()
@@ -437,6 +461,7 @@ final class VideoPlayerController {
             host.addSubview(progressSlider)
             host.addSubview(currentTimeLabel)
             host.addSubview(durationLabel)
+            host.addSubview(muteButton)
             activateOverlayInternalConstraints()
 
             playButtonBlurView.isHidden = false
@@ -480,10 +505,20 @@ final class VideoPlayerController {
         options.isNetworkAccessAllowed = allowNetworkAccess
         options.deliveryMode = .highQualityFormat
 
-        imageManager.requestPlayerItem(forVideo: asset, options: options) { [weak self] playerItem, info in
+        let generation = loadGeneration
+        AppLog.breadcrumb(.video, "load (network \(allowNetworkAccess), load \(generation))")
+        videoRequestManager = imageManager
+        videoRequestID = imageManager.requestPlayerItem(forVideo: asset, options: options) { [weak self] playerItem, info in
             guard let self = self else { return }
 
             DispatchQueue.main.async {
+                // A newer load or a cleanup happened since: this reply belongs to another video
+                guard generation == self.loadGeneration else {
+                    AppLog.breadcrumb(.video, "late reply for load \(generation) dropped")
+                    return
+                }
+                self.videoRequestID = nil
+                self.videoRequestManager = nil
                 if let playerItem = playerItem {
                     self.setupPlayer(with: playerItem)
                 } else {
@@ -492,6 +527,8 @@ final class VideoPlayerController {
                     if isInCloud {
                         self.iCloudLoadFailed = true
                     }
+                    let code = (error as NSError?).map { "\($0.domain) \($0.code)" } ?? "none"
+                    AppLog.error(.video, "load failed (iCloud \(isInCloud), error \(code))")
                     self.onStateChanged?(.failed(error))
                 }
             }
@@ -529,11 +566,20 @@ final class VideoPlayerController {
 
     func cleanup() {
         cancelAutoHide()
-
-        if let observer = timeObserver {
-            player?.removeTimeObserver(observer)
-            timeObserver = nil
+        if isHiddenByUser {
+            // A new video starts with its controls showing; the owner sets their alpha
+            isHiddenByUser = false
+            applyUserHiddenInteraction()
         }
+
+        loadGeneration += 1
+        if let requestID = videoRequestID {
+            videoRequestManager?.cancelImageRequest(requestID)
+        }
+        videoRequestID = nil
+        videoRequestManager = nil
+
+        removeTimeObserver()
 
         statusObservation?.invalidate()
         statusObservation = nil
@@ -561,6 +607,30 @@ final class VideoPlayerController {
         durationLabel.text = "0:00"
 
         updatePlayPauseIcon()
+    }
+
+    /// Hides the play button and the controls for the current video, or shows them again
+    /// (the bar at full alpha; auto-hide dims it again while playing).
+    func setHiddenByUser(_ hidden: Bool, animated: Bool) {
+        guard hidden != isHiddenByUser else { return }
+        isHiddenByUser = hidden
+        cancelAutoHide()
+        applyUserHiddenInteraction()
+        let changes = {
+            self.playPauseButton.alpha = hidden ? 0 : 1
+            self.controlsContainer.alpha = hidden ? 0 : 1
+        }
+        if animated {
+            UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState], animations: changes)
+        } else {
+            changes()
+        }
+        if !hidden, _isPlaying { scheduleAutoHide() }
+    }
+
+    private func applyUserHiddenInteraction() {
+        playPauseButton.isUserInteractionEnabled = !isHiddenByUser
+        controlsContainer.isUserInteractionEnabled = !isHiddenByUser
     }
 
     func setControlsVisible(_ visible: Bool, animated: Bool) {
@@ -592,12 +662,16 @@ final class VideoPlayerController {
         statusObservation = playerItem.observe(\.status, options: [.new]) { [weak self] item, _ in
             guard let self = self else { return }
             DispatchQueue.main.async {
+                // The player may have moved on to another item since this was queued
+                guard item === self.player?.currentItem else { return }
                 switch item.status {
                 case .readyToPlay:
                     self.setupTimeObserver()
                     self.statusObservation = nil
                     self.onStateChanged?(.ready)
                 case .failed:
+                    let code = (item.error as NSError?).map { "\($0.domain) \($0.code)" } ?? "none"
+                    AppLog.error(.video, "player item failed (\(code))")
                     self.onStateChanged?(.failed(item.error))
                 default:
                     break
@@ -621,6 +695,15 @@ final class VideoPlayerController {
         updatePlayPauseIcon()
     }
 
+    /// Removes the periodic observer from the player it was added to, never from `player`
+    private func removeTimeObserver() {
+        if let observer = timeObserver {
+            timeObserverPlayer?.removeTimeObserver(observer)
+        }
+        timeObserver = nil
+        timeObserverPlayer = nil
+    }
+
     private func setupTimeObserver() {
         guard let player = player, let duration = player.currentItem?.duration else { return }
 
@@ -630,7 +713,9 @@ final class VideoPlayerController {
         progressSlider.maximumValue = Float(durationSeconds)
         durationLabel.text = DateFormatterManager.shared.formatVideoDuration(durationSeconds)
 
+        removeTimeObserver()
         let interval = CMTime(seconds: 0.1, preferredTimescale: 600)
+        timeObserverPlayer = player
         timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
             guard let self = self else { return }
             let currentSeconds = CMTimeGetSeconds(time)
@@ -730,7 +815,7 @@ final class VideoPlayerController {
         cancelAutoHide()
 
         let workItem = DispatchWorkItem { [weak self] in
-            guard let self = self, self._isPlaying else { return }
+            guard let self = self, self._isPlaying, !self.isHiddenByUser else { return }
             UIView.animate(withDuration: 0.3) {
                 self.controlsContainer.alpha = 0.5
             }

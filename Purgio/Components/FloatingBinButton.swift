@@ -11,6 +11,7 @@ import UIKit
 
 private enum Strings {
     static let title = NSLocalizedString("floatingBin.title", comment: "Bin button title when it has room for one")
+    static let deleteAll = NSLocalizedString("floatingBin.deleteAll", comment: "Wide bin button title on the Delete Bin")
     static func titleWithCount(_ count: String) -> String {
         String(format: NSLocalizedString("floatingBin.titleWithCount", comment: "Bin button title with its count, e.g. Bin · 14"), count)
     }
@@ -30,6 +31,10 @@ class FloatingBinButton: UIButton {
         /// A slot shows counts up to this, then "99+", so a slot sized to its count stays short.
         static let slotCountCap = 99
     }
+
+    /// "Delete All" / "Delete" / "Delete (3)": set by the wide morph and `setWideTitle`, and
+    /// measured by `wideTitleFits`, so the fit check always measures what's drawn.
+    private static let wideTitleFont = UIFont.systemFont(ofSize: 18, weight: .semibold)
 
     /// Lays out a button for `slotWidth(forCount:)`; never shown.
     private static let sizingButton: FloatingBinButton = {
@@ -171,8 +176,8 @@ class FloatingBinButton: UIButton {
         guard var config = configuration else { return }
 
         var container = AttributeContainer()
-        container.font = UIFont.systemFont(ofSize: 18, weight: .semibold)
-        config.attributedTitle = AttributedString("Delete All", attributes: container)
+        container.font = Self.wideTitleFont
+        config.attributedTitle = AttributedString(Strings.deleteAll, attributes: container)
 
         configuration = config
 
@@ -192,10 +197,21 @@ class FloatingBinButton: UIButton {
         }
     }
 
+    /// Whether a wide title ("Delete (3)") fits one line in `width` with the button's current
+    /// image and insets; Delete Bin's edit row falls back to the plain title when it doesn't.
+    func wideTitleFits(_ title: String, width: CGFloat) -> Bool {
+        guard let config = configuration, width > 0 else { return false }
+        let font = Self.wideTitleFont
+        let titleWidth = (title as NSString).size(withAttributes: [.font: font]).width
+        let imageWidth = config.image.map { $0.size.width + config.imagePadding } ?? 0
+        let insets = config.contentInsets.leading + config.contentInsets.trailing
+        return ceil(titleWidth + imageWidth + insets) <= width
+    }
+
     func setWideTitle(_ title: String, enabled: Bool) {
         guard var config = configuration else { return }
         var container = AttributeContainer()
-        container.font = UIFont.systemFont(ofSize: 18, weight: .semibold)
+        container.font = Self.wideTitleFont
         config.attributedTitle = AttributedString(title, attributes: container)
         configuration = config
         isEnabled = enabled

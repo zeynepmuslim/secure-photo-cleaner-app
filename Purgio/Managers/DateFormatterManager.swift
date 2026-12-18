@@ -19,17 +19,20 @@ final class DateFormatterManager {
         return formatter
     }()
 
-    /// January 2026
+    /// January 2026 (localized order: "2026年1月", "enero de 2026")
     private lazy var monthDisplayFormatter: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.dateFormat = "MMMM yyyy"
+        formatter.setLocalizedDateFormatFromTemplate("yMMMM")
         return formatter
     }()
 
-    /// January (standalone month name)
+    /// January (standalone month name). Chinese, Japanese and Korean name a month by its number
+    /// ("11月", "11월"), the way their month and year titles do, rather than spelling it out ("十一月").
     private lazy var monthNameFormatter: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.dateFormat = "LLLL"
+        let numericMonthLanguages: Set<String> = ["zh", "ja", "ko"]
+        let usesNumericMonth = formatter.locale.languageCode.map(numericMonthLanguages.contains) ?? false
+        formatter.dateFormat = usesNumericMonth ? "LLL" : "LLLL"
         return formatter
     }()
 
@@ -139,14 +142,6 @@ final class DateFormatterManager {
         videoDurationFormatter.string(from: seconds) ?? "0:00"
     }
 
-    /// "2025-01" → "01-2025"
-    func compactMonth(fromMonthKey monthKey: String) -> String? {
-        guard let date = date(fromMonthKey: monthKey) else { return nil }
-        let comps = Calendar.current.dateComponents([.year, .month], from: date)
-        guard let year = comps.year, let month = comps.month else { return nil }
-        return String(format: "%02d-%d", month, year)
-    }
-
     /// Get the start and end dates for a month key
     func monthDateRange(forMonthKey monthKey: String) -> (start: Date, end: Date)? {
         let calendar = Calendar.current
@@ -159,10 +154,25 @@ final class DateFormatterManager {
         return (monthStart, monthEnd)
     }
 
+    // MARK: - Year session keys
+
+    private static let yearKeyPrefix = "year-"
+
+    /// "2012" → "year-2012": a sparse year reviewed as one session.
+    static func yearKey(for year: String) -> String {
+        yearKeyPrefix + year
+    }
+
+    /// "year-2012" → "2012"; nil for a month key.
+    static func year(fromYearKey key: String) -> String? {
+        guard key.hasPrefix(yearKeyPrefix) else { return nil }
+        return String(key.dropFirst(yearKeyPrefix.count))
+    }
+
     /// Get the start and end dates for a year session key ("year-2026"), in the current calendar like
     /// the month buckets the year is built from.
     func yearDateRange(forYearKey yearKey: String) -> (start: Date, end: Date)? {
-        guard yearKey.hasPrefix("year-"), let year = Int(yearKey.dropFirst("year-".count)) else { return nil }
+        guard let yearString = Self.year(fromYearKey: yearKey), let year = Int(yearString) else { return nil }
         let calendar = Calendar.current
         guard let yearStart = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
             let yearEnd = calendar.date(byAdding: .year, value: 1, to: yearStart)

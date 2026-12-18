@@ -171,6 +171,17 @@ final class FilterCard: UIControl {
     private var iconHeightConstraint: NSLayoutConstraint?
     private var variantConstraints: [Variant: [NSLayoutConstraint]] = [:]
 
+    /// A `.row` whose host lets it grow past its standard height (the end states' "Keep going"
+    /// list): its title takes the second line it needs instead of truncating, and the row's
+    /// height follows. Other rows keep fitting their title to the height they're given.
+    var rowGrowsToFitTitle = false {
+        didSet { setNeedsLayout() }
+    }
+    private lazy var rowGrowthConstraints: [NSLayoutConstraint] = [
+        textStack.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: Layout.rowMinimumVerticalInset),
+        textStack.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -Layout.rowMinimumVerticalInset)
+    ]
+
     override var isHighlighted: Bool {
         didSet {
             UIView.animate(withDuration: 0.15) {
@@ -199,6 +210,14 @@ final class FilterCard: UIControl {
             applyVariant(variant)
             // The new constraints place the text before its lines are fitted below
             super.layoutSubviews()
+        }
+        let grows = rowGrowsToFitTitle && variant == .row
+        if rowGrowthConstraints.first?.isActive != grows {
+            if grows {
+                NSLayoutConstraint.activate(rowGrowthConstraints)
+            } else {
+                NSLayoutConstraint.deactivate(rowGrowthConstraints)
+            }
         }
         fitText(for: variant)
     }
@@ -271,7 +290,9 @@ final class FilterCard: UIControl {
             let bottom = Layout.titleToStatus + statusLabel.font.lineHeight + Layout.tightInset
             available = bounds.height - top - bottom
         case .row:
-            available = bounds.height - 2 * Layout.rowMinimumVerticalInset
+            available = rowGrowsToFitTitle
+                ? .greatestFiniteMagnitude
+                : bounds.height - 2 * Layout.rowMinimumVerticalInset
         }
 
         let width = textStack.bounds.width

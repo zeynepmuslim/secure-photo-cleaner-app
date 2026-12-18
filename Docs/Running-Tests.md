@@ -39,7 +39,7 @@ xcrun simctl list devices available
   - Unit tests: any iPhone simulator.
   - Snapshot tests: an **iPhone 18 Pro Max**, and optionally an **iPhone Duo** (any simulator whose name starts with "iPhone Duo").
   - UI tests: any iPhone simulator, seeded with the test photos.
-- **Python 3**, which macOS already has. The build uses it to generate `Localizable.xcstrings`.
+- **Python 3**, which macOS already has. The build's localization check uses it to read `Localizable.xcstrings`.
 
 The only package is [swift-snapshot-testing](https://github.com/pointfreeco/swift-snapshot-testing), linked to the test target only. Xcode fetches it the first time you build the tests.
 

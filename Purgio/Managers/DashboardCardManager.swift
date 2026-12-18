@@ -8,6 +8,17 @@
 import Photos
 import UIKit
 
+// MARK: - Strings
+
+private enum Strings {
+    static let continueWhereLeftOff = NSLocalizedString("dashboard.continueWhereLeftOff", comment: "Continue where you left off card title")
+    static let yourImpact = NSLocalizedString("dashboard.yourImpact", comment: "Your impact card title")
+    static let startReviewingImpact = NSLocalizedString("dashboard.startReviewingImpact", comment: "Empty impact card subtitle")
+    static func cleanedUpFallback(count: Int, saved: String) -> String {
+        String.localizedStringWithFormat(NSLocalizedString("dashboard.cleanedUpFallback", comment: "Fallback analytics subtitle, e.g. 'You cleaned up 120 items, freeing 3.2 GB of space.'"), count, saved)
+    }
+}
+
 final class DashboardCardManager {
     static let shared = DashboardCardManager()
 
@@ -133,16 +144,7 @@ final class DashboardCardManager {
         var totalDeleted: Int { photosDeleted + videosDeleted }
 
         var formattedTotalSaved: String {
-            let gb = Double(totalSavedBytes) / 1_073_741_824.0
-            let mb = Double(totalSavedBytes) / 1_048_576.0
-
-            if gb >= 1.0 {
-                return String(format: "%.2f GB", gb)
-            } else if mb >= 0.1 {
-                return String(format: "%.1f MB", mb)
-            } else {
-                return "0 MB"
-            }
+            totalSavedBytes.formattedBytes()
         }
 
         static let empty = AnalyticsData(
@@ -178,6 +180,12 @@ final class DashboardCardManager {
     }
 
     func getInProgressMonths() -> [InProgressMonthInfo] {
+        inProgressEntries(includingYearKeys: false)
+    }
+
+    /// Records with reviewed > 0 and < total, plain months only, or also sparse-year sessions
+    /// ("year-YYYY"), newest first.
+    private func inProgressEntries(includingYearKeys: Bool) -> [InProgressMonthInfo] {
         let allProgress = progressStore.getAllProgress()
         var inProgress: [InProgressMonthInfo] = []
 
@@ -202,7 +210,7 @@ final class DashboardCardManager {
                 monthKey = key
             }
 
-            guard isPlainMonthKey(monthKey) else { continue }
+            guard isPlainMonthKey(monthKey) || (includingYearKeys && isYearKey(monthKey)) else { continue }
 
             let percent = Int((Double(progress.reviewedCount) / Double(progress.originalTotalCount)) * 100)
 
@@ -216,29 +224,47 @@ final class DashboardCardManager {
                 ))
         }
 
-        return inProgress.sorted { $0.monthKey > $1.monthKey }
+        return inProgress.sorted { sortKey($0.monthKey) > sortKey($1.monthKey) }
+    }
+
+    /// A year session sorts with the months by date, as its year's last month.
+    private func sortKey(_ monthKey: String) -> String {
+        DateFormatterManager.year(fromYearKey: monthKey).map { "\($0)-12" } ?? monthKey
     }
 
     /// The newest month in progress, of one media type or either. A record can outlive its
     /// month (the library changed since), so when the month buckets are known the month has to
     /// be one of them. The empty Delete Bin and the months list's empty state point at it.
+    /// A sparse year's session ("year-YYYY") counts too, ordered by date with the months; it is
+    /// present while any bucket of its year is.
     func newestInProgressMonth(mediaType: PHAssetMediaType? = nil) -> InProgressMonthInfo? {
-        getInProgressMonths().first { info in
+        inProgressEntries(includingYearKeys: true).first { info in
             if let mediaType, info.mediaType != mediaType { return false }
             guard let buckets = PhotoLibraryService.shared.getCachedMonthBuckets(mediaType: info.mediaType) else {
                 return true
+            }
+            if isYearKey(info.monthKey), let year = DateFormatterManager.year(fromYearKey: info.monthKey) {
+                let prefix = "\(year)-"
+                return buckets.contains { $0.key.hasPrefix(prefix) }
             }
             return buckets.contains { $0.key == info.monthKey }
         }
     }
 
     func generateResumeCard() -> DashboardCardContent? {
-        guard let inProgress = getInProgressMonths().randomElement() else {
+        let months = getInProgressMonths()
+        #if DEBUG
+        let screenshotPick = ScreenshotMode.isActive
+            ? months.first { $0.monthKey == ScreenshotMode.heroMonthKey && $0.mediaType == .image } : nil
+        #else
+        let screenshotPick: InProgressMonthInfo? = nil
+        #endif
+        guard let inProgress = screenshotPick ?? months.randomElement() else {
             return nil
         }
 
         return DashboardCardContent.motivation(
-            title: NSLocalizedString("dashboard.continueWhereLeftOff", comment: "Continue where you left off card title"),
+            title: Strings.continueWhereLeftOff,
             subtitle: inProgress.formattedProgress,
             action: .resumeMonth(monthKey: inProgress.monthKey, mediaType: inProgress.mediaType)
         )
@@ -251,7 +277,14 @@ final class DashboardCardManager {
 
         let resumeCard = hasInProgress ? generateResumeCard() : nil
         var generator = SystemRandomNumberGenerator()
-        let kind = Self.pickCardKind(hasResume: resumeCard != nil, hasActivity: hasActivity, using: &generator)
+        #if DEBUG
+        let forcesResume = ScreenshotMode.isActive && resumeCard != nil
+        #else
+        let forcesResume = false
+        #endif
+        let kind = forcesResume
+            ? .resume
+            : Self.pickCardKind(hasResume: resumeCard != nil, hasActivity: hasActivity, using: &generator)
 
         let content: DashboardCardContent
         switch kind {
@@ -293,8 +326,8 @@ final class DashboardCardManager {
         let context = await getGalleryContext()
         if data.totalReviewed == 0 {
             return DashboardCardContent.analytics(
-                title: NSLocalizedString("dashboard.yourImpact", comment: "Your impact card title"),
-                subtitle: NSLocalizedString("dashboard.startReviewingImpact", comment: "Empty impact card subtitle"),
+                title: Strings.yourImpact,
+                subtitle: Strings.startReviewingImpact,
                 action: .browsePhotos
             )
         }
@@ -305,12 +338,12 @@ final class DashboardCardManager {
 
         let subtitle =
             AnalyticsTemplate.generate(from: data)
-            ?? String(format: NSLocalizedString("dashboard.cleanedUpFallback", comment: "Fallback analytics subtitle, e.g. 'You cleaned up 120 items, freeing 3.2 GB of space.'"), data.totalDeleted, data.formattedTotalSaved)
+            ?? Strings.cleanedUpFallback(count: data.totalDeleted, saved: data.formattedTotalSaved)
 
         let action = suggestNextAction(from: context, analytics: data)
 
         return DashboardCardContent.analytics(
-            title: NSLocalizedString("dashboard.yourImpact", comment: "Your impact card title"),
+            title: Strings.yourImpact,
             subtitle: subtitle,
             action: action
         )
@@ -436,6 +469,12 @@ final class DashboardCardManager {
 
     func formatYear(_ year: String) -> String {
         return year
+    }
+
+    /// "year-2012": a sparse year reviewed as one session.
+    private func isYearKey(_ monthKey: String) -> Bool {
+        guard let year = DateFormatterManager.year(fromYearKey: monthKey) else { return false }
+        return year.count == 4 && year.allSatisfy { $0.isNumber }
     }
 
     private func isPlainMonthKey(_ monthKey: String) -> Bool {

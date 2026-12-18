@@ -43,6 +43,14 @@ extension PHAsset {
             }
         }
 
+        #if DEBUG
+        if ScreenshotMode.isActive {
+            // Real-phone sizes: 2.1…5.9 MB photos, 38…140 MB videos, stable per asset.
+            let seed = Int64(localIdentifier.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF } % 1000)
+            let fake = mediaType == .video ? 38_000_000 + seed * 102_000 : 2_100_000 + seed * 3_800
+            return (fileSize: fake, isCloudOnly: false)
+        }
+        #endif
         return (fileSize: size, isCloudOnly: cloudOnly)
     }
 }

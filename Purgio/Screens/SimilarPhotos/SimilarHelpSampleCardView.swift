@@ -37,7 +37,7 @@ private enum Strings {
 }
 
 /// The help sheet's sample set (board "Similar photos · help sheet · keep, bin and store
-/// targets"): the real set card's look with four drawn photos. It works like the real card
+/// targets"): the real set card's look with four sample photos. It works like the real card
 /// (tap to switch keep and delete, Store mode, Confirm) but is local to the sheet: nothing
 /// reaches PhotoKit or the stores. While nobody touches it, the second photo hops through the
 /// three marks; a touch pauses the loop and puts the photo back on the user's own mark, and a
@@ -83,12 +83,9 @@ final class SimilarHelpSampleCardView: UIView {
         static let sampleBytes: Int64 = 14_200_000
     }
 
-    /// The four drawn photos: a top, middle and bottom color and the gradient's angle (board values)
-    private static let tiles: [(colors: [UInt32], angle: CGFloat)] = [
-        ([0x9DB9D8, 0x5C7FA8, 0xE9E2C8], 150),
-        ([0xC8D9B0, 0x6E9A55, 0x3F5E36], 170),
-        ([0xF2C9A0, 0xD9895A, 0x7A4A3A], 190),
-        ([0xB9C7D6, 0x7F93A8, 0xD8E0E8], 210)
+    /// The four sample photos: bundled frames of one shot (the developer's own), never PhotoKit
+    private static let photos: [UIImage] = [
+        .similarHelpSample1, .similarHelpSample2, .similarHelpSample3, .similarHelpSample4
     ]
 
     private static let defaultStates: [SimilarPhotoState] = [.keep, .keep, .delete, .delete]
@@ -227,16 +224,16 @@ final class SimilarHelpSampleCardView: UIView {
         layer.cornerCurve = .continuous
 
         metaLabel.text = Strings.sampleMeta(
-            count: Self.tiles.count, size: Layout.sampleBytes.formattedBytes())
+            count: Self.photos.count, size: Layout.sampleBytes.formattedBytes())
         textStack.addArrangedSubview(titleLabel)
         textStack.addArrangedSubview(metaLabel)
         textStack.accessibilityLabel = [titleLabel.text, metaLabel.text].compactMap { $0 }.joined(separator: ", ")
 
-        for (index, tile) in Self.tiles.enumerated() {
+        for (index, photo) in Self.photos.enumerated() {
             let thumbnail = SimilarPhotoThumbnailView()
             thumbnail.translatesAutoresizingMaskIntoConstraints = false
-            thumbnail.image = Self.makeTileImage(colors: tile.colors, angle: tile.angle)
-            thumbnail.grayscaleCacheKey = "similarHelp.tile.\(index)"
+            thumbnail.image = photo
+            thumbnail.grayscaleCacheKey = "similarHelp.photo.\(index)"
             thumbnail.tag = index
             thumbnail.isAccessibilityElement = true
             thumbnail.accessibilityTraits = .button
@@ -316,31 +313,6 @@ final class SimilarHelpSampleCardView: UIView {
         recognizer.delaysTouchesEnded = false
         recognizer.delegate = self
         addGestureRecognizer(recognizer)
-    }
-
-    private static func makeTileImage(colors: [UInt32], angle: CGFloat) -> UIImage {
-        let size = CGSize(width: 144, height: 144)
-        let cgColors = colors.map { hex in
-            UIColor(
-                red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
-                blue: CGFloat(hex & 0xFF) / 255, alpha: 1
-            ).cgColor
-        }
-        return UIGraphicsImageRenderer(size: size).image { context in
-            guard let gradient = CGGradient(
-                colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: cgColors as CFArray, locations: [0, 0.6, 1])
-            else { return }
-            // A CSS angle: 180° runs top to bottom
-            let radians = angle * .pi / 180
-            let direction = CGVector(dx: sin(radians), dy: -cos(radians))
-            let half = size.width / 2
-            let center = CGPoint(x: half, y: half)
-            context.cgContext.drawLinearGradient(
-                gradient,
-                start: CGPoint(x: center.x - direction.dx * half, y: center.y - direction.dy * half),
-                end: CGPoint(x: center.x + direction.dx * half, y: center.y + direction.dy * half),
-                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-        }
     }
 
     // MARK: - Layout

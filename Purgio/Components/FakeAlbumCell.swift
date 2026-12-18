@@ -47,12 +47,12 @@ final class FakeAlbumCell: UICollectionViewCell {
 
     private let titleLabel: UILabel = {
         let label = UILabel()
-        label.font = .systemFont(ofSize: 16, weight: .medium)
+        label.font = .systemFont(ofSize: FakeAlbumCell.maximumTitleSize, weight: .medium)
         label.textAlignment = .left
         label.textColor = .white
-        label.numberOfLines = 1
-        label.adjustsFontSizeToFitWidth = true
-        label.minimumScaleFactor = 0.75
+        // Long names wrap to a second line instead of shrinking, so every name has one size
+        label.numberOfLines = 2
+        label.lineBreakMode = .byWordWrapping
         label.translatesAutoresizingMaskIntoConstraints = false
         return label
     }()
@@ -66,6 +66,59 @@ final class FakeAlbumCell: UICollectionViewCell {
         imageView.translatesAutoresizingMaskIntoConstraints = false
         return imageView
     }()
+
+    /// The title's size and inset on a full-size tile; smaller tiles get one shared size from
+    /// `titleFontSize(fitting:cellSize:)`, so every name in the grid has the same size.
+    static let maximumTitleSize: CGFloat = 16
+    private static let minimumTitleSize: CGFloat = 9
+    private static let maximumTitleInset: CGFloat = 16
+    private static let titleInsetRatio: CGFloat = 0.1
+
+    private var titleLeadingConstraint: NSLayoutConstraint?
+    private var titleTrailingConstraint: NSLayoutConstraint?
+    private var titleBottomConstraint: NSLayoutConstraint?
+
+    /// The title's inset from the tile's edges: 16pt, less on a small tile.
+    static func titleInset(cellSize: CGFloat) -> CGFloat {
+        min(maximumTitleInset, (cellSize * titleInsetRatio).rounded())
+    }
+
+    /// The largest title size, at most 16, at which every title fits a tile of `cellSize` in
+    /// two lines without breaking a word.
+    static func titleFontSize(fitting titles: [String], cellSize: CGFloat) -> CGFloat {
+        let width = cellSize - 2 * titleInset(cellSize: cellSize)
+        guard width > 0 else { return minimumTitleSize }
+        var size = maximumTitleSize
+        while size > minimumTitleSize {
+            let font = UIFont.systemFont(ofSize: size, weight: .medium)
+            let fits = titles.allSatisfy { title in
+                let words = title.split(whereSeparator: \.isWhitespace)
+                let widest = words.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+                let height = (title as NSString).boundingRect(
+                    with: CGSize(width: width, height: .greatestFiniteMagnitude),
+                    options: .usesLineFragmentOrigin, attributes: [.font: font], context: nil).height
+                return ceil(widest) <= width && ceil(height) <= ceil(font.lineHeight * 2)
+            }
+            if fits { return size }
+            size -= 0.5
+        }
+        return minimumTitleSize
+    }
+
+    func setTitleFontSize(_ size: CGFloat) {
+        guard titleLabel.font.pointSize != size else { return }
+        titleLabel.font = .systemFont(ofSize: size, weight: .medium)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let inset = Self.titleInset(cellSize: bounds.width)
+        if titleLeadingConstraint?.constant != inset {
+            titleLeadingConstraint?.constant = inset
+            titleTrailingConstraint?.constant = -inset
+            titleBottomConstraint?.constant = -inset
+        }
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -87,6 +140,14 @@ final class FakeAlbumCell: UICollectionViewCell {
     }
 
     private func setupConstraints() {
+        let inset = Self.maximumTitleInset
+        let titleLeading = titleLabel.leadingAnchor.constraint(equalTo: thumbnailView.leadingAnchor, constant: inset)
+        let titleBottom = titleLabel.bottomAnchor.constraint(equalTo: thumbnailView.bottomAnchor, constant: -inset)
+        let titleTrailing = titleLabel.trailingAnchor.constraint(
+            lessThanOrEqualTo: thumbnailView.trailingAnchor, constant: -inset)
+        titleLeadingConstraint = titleLeading
+        titleBottomConstraint = titleBottom
+        titleTrailingConstraint = titleTrailing
         NSLayoutConstraint.activate([
             thumbnailView.topAnchor.constraint(equalTo: contentView.topAnchor),
             thumbnailView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
@@ -107,9 +168,7 @@ final class FakeAlbumCell: UICollectionViewCell {
             gradientView.bottomAnchor.constraint(equalTo: thumbnailView.bottomAnchor),
             gradientView.heightAnchor.constraint(equalTo: thumbnailView.heightAnchor, multiplier: 0.8),
 
-            titleLabel.leadingAnchor.constraint(equalTo: thumbnailView.leadingAnchor, constant: 16),
-            titleLabel.bottomAnchor.constraint(equalTo: thumbnailView.bottomAnchor, constant: -16),
-            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: thumbnailView.trailingAnchor, constant: -16),
+            titleLeading, titleBottom, titleTrailing,
 
             badgeImageView.topAnchor.constraint(equalTo: thumbnailView.topAnchor, constant: 8),
             badgeImageView.trailingAnchor.constraint(equalTo: thumbnailView.trailingAnchor, constant: -8)

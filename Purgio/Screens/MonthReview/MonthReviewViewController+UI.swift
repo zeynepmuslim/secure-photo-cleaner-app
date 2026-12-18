@@ -274,18 +274,14 @@ extension MonthReviewViewController {
                 self.showInternetEnabledConfirmation()
                 self.refreshStack()
             }
-            card.onSkipTap = { [weak self] in
-                guard let self = self else { return }
-                self.currentIndex += 1
-                self.advanceToFirstUnprocessedIndex()
-                self.refreshStack()
-            }
             cardStack.append(card)
             cardContainerView.addSubview(card)
         }
 
         let panGesture = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
         cardContainerView.addGestureRecognizer(panGesture)
+        swipePanGesture = panGesture
+        setupZoomGesture()
 
         // Fill the card area; sideways on iPhone Duo a photo hugs its aspect ratio instead (+Landscape)
         for card in cardStack {

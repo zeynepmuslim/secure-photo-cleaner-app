@@ -5,7 +5,6 @@
 //  Created by ZeynepMüslim on 11.04.2026.
 //
 
-import SwiftUI
 import UIKit
 
 struct SettingsInfoCardConfig {
@@ -75,9 +74,36 @@ final class SettingsInfoCardView: UIView {
         guard let config = config, let imageName = config.buttonImageName else {
             return
         }
-        actionButton?.configuration?.image = UIImage(named: imageName)?.resized(
-            to: CGSize(width: 20, height: 20)
-        )
+        actionButton?.configuration?.image = buttonImage(named: imageName)
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        // The icon is first drawn before the card has a window, so its display scale is known only now
+        guard window != nil else { return }
+        refreshButtonIcon()
+    }
+
+    /// The asset image at the button's icon size, with its light and dark variants both kept. Redrawing a single
+    /// `UIImage(named:)` flattens it to whichever appearance is current, so the icon stopped following dark mode.
+    private func buttonImage(named name: String) -> UIImage? {
+        let size = CGSize(width: 20, height: 20)
+        let imageAsset = UIImageAsset()
+        var registered = false
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let styleTraits = UITraitCollection(userInterfaceStyle: style)
+            guard let image = UIImage(named: name, in: nil, compatibleWith: styleTraits) else { continue }
+            let format = UIGraphicsImageRendererFormat()
+            if traitCollection.displayScale > 0 {
+                format.scale = traitCollection.displayScale
+            }
+            let resized = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+            imageAsset.register(resized, with: styleTraits)
+            registered = true
+        }
+        return registered ? imageAsset.image(with: traitCollection) : nil
     }
 
     private func setup(config: SettingsInfoCardConfig) {
@@ -135,9 +161,7 @@ final class SettingsInfoCardView: UIView {
             if let sfName = config.buttonIconName {
                 buttonConfig.image = UIImage(systemName: sfName)
             } else if let imageName = config.buttonImageName {
-                buttonConfig.image = UIImage(named: imageName)?.resized(
-                    to: CGSize(width: 20, height: 20)
-                )
+                buttonConfig.image = buttonImage(named: imageName)
             }
 
             button.configuration = buttonConfig
@@ -180,133 +204,31 @@ final class SettingsInfoCardView: UIView {
     }
 }
 
+// MARK: - Preview
+
+#if DEBUG
 @available(iOS 17.0, *)
-private struct SettingsInfoCardPreview: UIViewRepresentable {
-    let config: SettingsInfoCardConfig
-
-    func makeUIView(context: Context) -> UIView {
-        let card = SettingsInfoCardView(config: config)
-        let host = UIView()
-        host.addSubview(card)
-        NSLayoutConstraint.activate([
-            card.topAnchor.constraint(equalTo: host.topAnchor),
-            card.leadingAnchor.constraint(equalTo: host.leadingAnchor),
-            card.trailingAnchor.constraint(equalTo: host.trailingAnchor),
-            card.bottomAnchor.constraint(equalTo: host.bottomAnchor),
-        ])
-        return host
-    }
-
-    func updateUIView(_ uiView: UIView, context: Context) {}
-
-    func sizeThatFits(
-        _ proposal: ProposedViewSize,
-        uiView: UIView,
-        context: Context
-    ) -> CGSize? {
-        let width = proposal.width ?? 350
-        let fitting = uiView.systemLayoutSizeFitting(
-            CGSize(
-                width: width,
-                height: UIView.layoutFittingCompressedSize.height
-            ),
-            withHorizontalFittingPriority: .required,
-            verticalFittingPriority: .fittingSizeLevel
-        )
-        return CGSize(width: width, height: fitting.height)
-    }
+#Preview("Privacy", traits: .fixedLayout(width: 394, height: 150)) {
+    PreviewCatalog.settingsInfoCardView.make("Privacy")
 }
 
 @available(iOS 17.0, *)
-#Preview("Privacy Card") {
-    SettingsInfoCardPreview(
-        config: SettingsInfoCardConfig(
-            iconName: "lock.shield",
-            iconColor: .systemBlue,
-            title: NSLocalizedString("settings.privacyTitle", comment: ""),
-            subtitle: NSLocalizedString("settings.privacyText", comment: "")
-        )
-    )
-    .frame(width: 350)
-    .padding()
+#Preview("Store", traits: .fixedLayout(width: 394, height: 150)) {
+    PreviewCatalog.settingsInfoCardView.make("Store")
 }
 
 @available(iOS 17.0, *)
-#Preview("Store Card") {
-    SettingsInfoCardPreview(
-        config: SettingsInfoCardConfig(
-            iconName: "archivebox.fill",
-            iconColor: .systemYellow,
-            title: NSLocalizedString("settings.storeTitle", comment: ""),
-            subtitle: NSLocalizedString("settings.storeText", comment: "")
-        )
-    )
-    .frame(width: 350)
-    .padding()
+#Preview("Transparency", traits: .fixedLayout(width: 394, height: 190)) {
+    PreviewCatalog.settingsInfoCardView.make("Transparency")
 }
 
 @available(iOS 17.0, *)
-#Preview("Transparency Card") {
-    SettingsInfoCardPreview(
-        config: SettingsInfoCardConfig(
-            iconName: "checkmark.shield.fill",
-            iconColor: .systemGreen,
-            title: NSLocalizedString("settings.transparencyTitle", comment: ""),
-            subtitle: NSLocalizedString(
-                "settings.transparencyText",
-                comment: ""
-            ),
-            themeColor: .systemGreen,
-            buttonTitle: NSLocalizedString(
-                "settings.viewSourceCode",
-                comment: ""
-            ),
-            buttonImageName: "GitHub_Invertocat"
-        )
-    )
-    .frame(width: 350)
-    .padding()
+#Preview("Support", traits: .fixedLayout(width: 394, height: 190)) {
+    PreviewCatalog.settingsInfoCardView.make("Support")
 }
 
 @available(iOS 17.0, *)
-#Preview("Support Card") {
-    SettingsInfoCardPreview(
-        config: SettingsInfoCardConfig(
-            iconName: "heart.fill",
-            iconColor: .tipJarRed100,
-            title: NSLocalizedString("settings.supportTitle", comment: ""),
-            subtitle: NSLocalizedString("settings.supportText", comment: ""),
-            themeColor: .tipJarRed100,
-            buttonTitle: NSLocalizedString(
-                "settings.supportButton",
-                comment: ""
-            ),
-            buttonIconName: "sparkles"
-        )
-    )
-    .frame(width: 350)
-    .padding()
+#Preview("Language", traits: .fixedLayout(width: 394, height: 174)) {
+    PreviewCatalog.settingsInfoCardView.make("Language")
 }
-
-@available(iOS 17.0, *)
-#Preview("Language Card") {
-    SettingsInfoCardPreview(
-        config: SettingsInfoCardConfig(
-            iconName: "globe",
-            iconColor: .systemBlue,
-            title: NSLocalizedString("settings.languageTitle", comment: ""),
-            subtitle: NSLocalizedString(
-                "settings.languageSubtitle",
-                comment: ""
-            ),
-            themeColor: .systemBlue,
-            buttonTitle: NSLocalizedString(
-                "settings.languageButton",
-                comment: ""
-            ),
-            buttonIconName: "gear"
-        )
-    )
-    .frame(width: 350)
-    .padding()
-}
+#endif

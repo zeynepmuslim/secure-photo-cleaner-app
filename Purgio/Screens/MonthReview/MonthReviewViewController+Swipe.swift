@@ -16,6 +16,20 @@ extension MonthReviewViewController {
         case left, right, up
     }
 
+    #if DEBUG
+    /// Screenshot mode: hold the top card mid-swipe, as `handlePan`'s `.changed` draws it.
+    func applyScreenshotPose(_ x: CGFloat) {
+        guard let topCard = cardStack.last(where: { !$0.isHidden }) else { return }
+        let y: CGFloat = -abs(x) * 0.08
+        topCard.transform = CGAffineTransform(translationX: x, y: y).rotated(by: x / view.bounds.width * 0.2)
+        topCard.setBadgeAlpha(0)
+        let progress = min(abs(x) / 200.0, 1.0)
+        rightGradient.alpha = x > 0 ? progress : 0
+        leftGradient.alpha = x < 0 ? progress : 0
+        topGradient.alpha = 0
+    }
+    #endif
+
     @objc func handlePan(_ gesture: UIPanGestureRecognizer) {
         guard !isLoadingPhotos, !isShowingEndState else { return }
         guard !isAnimatingSwipe else { return }
@@ -104,20 +118,15 @@ extension MonthReviewViewController {
             self.rightGradient.alpha = 0
             self.topGradient.alpha = 0
 
-            // Show video controls again if it's a video
-            if self.currentIndex < self.reviewAssets.count {
-                let asset = self.reviewAssets[self.currentIndex].asset
-                if asset.mediaType == .video {
-                    self.videoController.playPauseButton.alpha = 1.0
-                    self.videoController.controlsContainer.alpha = self.videoController.isPlaying ? 0.5 : 1.0
-                }
-            }
+            // Show video controls again if it's a video (unless the user hid them)
+            self.restoreVideoControlsAfterGesture()
 
             topCard.setBadgeAlpha(1.0)
         })
     }
 
     func completeSwipe(direction: SwipeDirection) {
+        AppLog.breadcrumb(.review, "swipe \(direction) at \(currentIndex + 1)/\(reviewAssets.count)")
         cleanupVideo()
         haptics.impact()
         isAnimatingSwipe = true
@@ -205,6 +214,7 @@ extension MonthReviewViewController {
             deletedCount += 1
             statsStore.recordDeletion(for: mediaType, bytes: assetSize)
 
+            sessionBinIds.insert(asset.localIdentifier)
             sessionIncrementCount += 1
             updateGlobalBinButtonIncrement()
         } else {

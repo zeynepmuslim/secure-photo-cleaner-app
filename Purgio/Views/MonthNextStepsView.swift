@@ -18,10 +18,14 @@ private enum Strings {
 
 /// The end states' "Keep going in <month>" list: a label over a card of the month's unfinished
 /// filters, each a `FilterCard` row with the hub's capsule and status (FilterType+Route).
-/// At most three rows, All Photos last. An `EmptyStateView` accessory.
+/// At most three rows (fewer when a short column asks, `maximumRows`), All Photos last; a row
+/// grows to give a long title its second line rather than truncating it. An `EmptyStateView`
+/// accessory.
 final class MonthNextStepsView: UIView {
+    /// The most rows the list shows
+    static let standardMaximumRows = 3
+
     private enum Layout {
-        static let maximumRows = 3
         static let rowHeight: CGFloat = 56
         static let labelSize: CGFloat = 13
         static let labelInset: CGFloat = 4
@@ -61,6 +65,14 @@ final class MonthNextStepsView: UIView {
     }()
 
     private var rowFilters: [(card: FilterCard, filter: MonthFilterStatusStore.FilterType)] = []
+    /// What the rows were built from, so a short column can rebuild them with fewer
+    private var lastConfiguration: (
+        monthTitle: String, monthKey: String, mediaType: PHAssetMediaType,
+        excluding: MonthFilterStatusStore.FilterType?
+    )?
+
+    /// The rows a short column keeps before it hides the list
+    private static let shortColumnRows = 2
 
     /// A row was tapped; the host replaces itself with that filter's screen.
     var onSelect: ((MonthFilterStatusStore.FilterType) -> Void)?
@@ -100,17 +112,19 @@ final class MonthNextStepsView: UIView {
     /// three, and All Photos / All Videos always the last one when it's open. Year sessions
     /// have no list (their filters need the hub's preloaded assets).
     static func openFilters(
-        monthKey: String, mediaType: PHAssetMediaType, excluding current: MonthFilterStatusStore.FilterType?
+        monthKey: String, mediaType: PHAssetMediaType, excluding current: MonthFilterStatusStore.FilterType?,
+        maximumRows: Int = MonthNextStepsView.standardMaximumRows
     ) -> [MonthFilterStatusStore.FilterType] {
+        let maximumRows = max(1, min(maximumRows, standardMaximumRows))
         guard !monthKey.hasPrefix("year-") else { return [] }
         let open = MonthFilterStatusStore.FilterType.hubOrder(for: mediaType).filter {
             $0 != current && !$0.isComplete(monthKey: monthKey, mediaType: mediaType)
         }
-        guard open.count > Layout.maximumRows else { return open }
+        guard open.count > maximumRows else { return open }
         if open.last == .allContent {
-            return Array(open.prefix(Layout.maximumRows - 1)) + [.allContent]
+            return Array(open.prefix(maximumRows - 1)) + [.allContent]
         }
-        return Array(open.prefix(Layout.maximumRows))
+        return Array(open.prefix(maximumRows))
     }
 
     /// Builds the rows. Returns false when the month has nothing left to offer; the host then
@@ -118,12 +132,14 @@ final class MonthNextStepsView: UIView {
     @discardableResult
     func configure(
         monthTitle: String, monthKey: String, mediaType: PHAssetMediaType,
-        excluding current: MonthFilterStatusStore.FilterType?
+        excluding current: MonthFilterStatusStore.FilterType?, maximumRows: Int = MonthNextStepsView.standardMaximumRows
     ) -> Bool {
         rowsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         rowFilters = []
+        lastConfiguration = (monthTitle, monthKey, mediaType, current)
 
-        let filters = Self.openFilters(monthKey: monthKey, mediaType: mediaType, excluding: current)
+        let filters = Self.openFilters(
+            monthKey: monthKey, mediaType: mediaType, excluding: current, maximumRows: maximumRows)
         guard !filters.isEmpty else { return false }
 
         titleLabel.text = Strings.keepGoing(in: monthTitle)
@@ -142,9 +158,32 @@ final class MonthNextStepsView: UIView {
             // The list's card rounds the corners; the rows are flat inside it
             card.layer.cornerRadius = 0
             card.addTarget(self, action: #selector(rowTapped(_:)), for: .touchUpInside)
-            NSLayoutConstraint.activate([card.heightAnchor.constraint(equalToConstant: Layout.rowHeight)])
+            card.rowGrowsToFitTitle = true
+            // The standard height, taller only for a title that needs its second line
+            let standardHeight = card.heightAnchor.constraint(equalToConstant: Layout.rowHeight)
+            standardHeight.priority = .defaultLow
+            NSLayoutConstraint.activate([
+                standardHeight,
+                card.heightAnchor.constraint(greaterThanOrEqualToConstant: Layout.rowHeight)
+            ])
             rowsStack.addArrangedSubview(card)
             rowFilters.append((card, filter))
+        }
+        return true
+    }
+
+    /// A short column's step (`EmptyStateView.onNeedsAccessoryRoom`): three rows drop to two
+    /// (All Photos still last), two or fewer hide the list. Returns false when there was nothing
+    /// left to take out.
+    @discardableResult
+    func shedForShortColumn() -> Bool {
+        guard !isHidden else { return false }
+        if rowFilters.count > Self.shortColumnRows, let config = lastConfiguration {
+            configure(
+                monthTitle: config.monthTitle, monthKey: config.monthKey, mediaType: config.mediaType,
+                excluding: config.excluding, maximumRows: Self.shortColumnRows)
+        } else {
+            isHidden = true
         }
         return true
     }

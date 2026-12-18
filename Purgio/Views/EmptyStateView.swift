@@ -45,6 +45,10 @@ final class EmptyStateView: UIView {
         static let messageMaximumWidth: CGFloat = 420
         /// Under this much room for the message group the hero and its gaps shrink (iPhone SE)
         static let regularMessageMinimumHeight: CGFloat = 280
+        /// The hero group's least gap under the top of the room (the nav bar)
+        static let heroTopClearance: CGFloat = GeneralConstants.EdgePadding.content
+        /// The compact flip, then up to three sheds, in one layout pass
+        static let maximumFitSteps = 4
         static let messageToActions: CGFloat = 16
         /// Fully open sideways: the hero group and the actions are one centered group
         static let groupMaximumWidth: CGFloat = 440
@@ -201,6 +205,7 @@ final class EmptyStateView: UIView {
         label.textAlignment = .center
         label.numberOfLines = 0
         label.accessibilityTraits = .header
+        label.setContentCompressionResistancePriority(.required, for: .vertical)
         return label
     }()
 
@@ -211,7 +216,8 @@ final class EmptyStateView: UIView {
         label.textAlignment = .center
         label.numberOfLines = 0
         // The last thing to give when a short column runs out of room
-        label.setContentCompressionResistancePriority(.defaultHigh - 1, for: .vertical)
+        // Never squeezed: a short column sheds accessory content instead
+        label.setContentCompressionResistancePriority(.required, for: .vertical)
         return label
     }()
 
@@ -306,6 +312,13 @@ final class EmptyStateView: UIView {
     /// when there is one. A host with a bin slot sends `trailingSlotFrameInWindow` again here, so
     /// the bin moves with the row.
     var onLayoutModeChange: (() -> Void)?
+
+    /// The short column's second step: runs after layout when even the compact hero group
+    /// doesn't fit the room above the actions, with the height missing. The host takes content
+    /// out of its accessory (fewer "Keep going" rows, then none) so the title and the message
+    /// always show and nothing scrolls. Returns whether it took anything out; a host with
+    /// nothing left to shed returns false, and the layout stays as it is.
+    var onNeedsAccessoryRoom: ((_ deficit: CGFloat) -> Bool)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -418,6 +431,8 @@ final class EmptyStateView: UIView {
 
         heroTitleLabel.text = title
         heroMessageLabel.text = message
+        // Each state sets its own shedding after configuring
+        onNeedsAccessoryRoom = nil
 
         accessoryContainer.subviews.forEach { $0.removeFromSuperview() }
         accessoryContainer.isHidden = accessory == nil
@@ -517,6 +532,12 @@ final class EmptyStateView: UIView {
 
         let widthCap = messageStack.widthAnchor.constraint(lessThanOrEqualToConstant: Layout.messageMaximumWidth)
 
+        // The hero keeps a gap under the bar. Just below required, so a hero group that doesn't
+        // fit yet (before the host sheds) breaks only this, never the required labels.
+        let heroTopClearance = messageStack.topAnchor.constraint(
+            greaterThanOrEqualTo: messageGuide.topAnchor, constant: Layout.heroTopClearance)
+        heroTopClearance.priority = UILayoutPriority(rawValue: UILayoutPriority.required.rawValue - 1)
+
         // The actions column hugs its content in every mode. An accessory that can grow (a month
         // card's row only centers its content) otherwise filled the room the table pose leaves
         // between the fold and the baseline.
@@ -528,7 +549,7 @@ final class EmptyStateView: UIView {
             boardView.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor),
 
             messageStack.centerXAnchor.constraint(equalTo: messageGuide.centerXAnchor),
-            messageStack.topAnchor.constraint(greaterThanOrEqualTo: messageGuide.topAnchor),
+            heroTopClearance,
             messageStack.bottomAnchor.constraint(lessThanOrEqualTo: messageGuide.bottomAnchor),
             messageStack.leadingAnchor.constraint(
                 greaterThanOrEqualTo: messageGuide.leadingAnchor, constant: Layout.messageInset),
@@ -664,8 +685,15 @@ final class EmptyStateView: UIView {
             updateLayoutMode()
         }
         super.layoutSubviews()
-        if hasBuiltBoard, !boardView.isHidden {
-            updateHeroSizeForHeight()
+        guard hasBuiltBoard, !boardView.isHidden else { return }
+        // Compacting and shedding settle within this pass: a later pass isn't guaranteed when
+        // nothing else changes size, so each step lays out again here before the next measure
+        var steps = 0
+        while steps < Layout.maximumFitSteps, fitHeroToRoom() {
+            steps += 1
+            boardView.updateConstraintsIfNeeded()
+            super.layoutSubviews()
+            boardView.layoutIfNeeded()
         }
     }
 
@@ -753,22 +781,57 @@ final class EmptyStateView: UIView {
     }
 
     /// A short column (iPhone SE, the cover display) keeps the order and scrolls nothing: the
-    /// hero and its gaps shrink. Decided after layout from the room the hero group has, which
-    /// doesn't depend on the hero's own size, and never animated.
-    private func updateHeroSizeForHeight() {
+    /// hero and its gaps shrink, then the host sheds accessory content until the title and the
+    /// whole message fit. Decided after layout from the room the hero group has, which doesn't
+    /// depend on the hero's own size, and never animated. Runs one step and returns whether it
+    /// changed anything, so `layoutSubviews` can lay out again in the same pass.
+    private func fitHeroToRoom() -> Bool {
+        let room: CGFloat
         let available: CGFloat
         if appliedMode == .openSideways {
             // The room hugs the hero group there, so measure what the actions leave of the board
-            available = boardView.bounds.height - actionsStack.bounds.height - Layout.groupSpacing
+            room = boardView.bounds.height - actionsStack.bounds.height - Layout.groupSpacing
+            available = room
         } else {
-            available = messageGuide.layoutFrame.height
+            room = messageGuide.layoutFrame.height
+            // The hero group keeps its gap under the bar
+            available = room - Layout.heroTopClearance
         }
-        guard available > 0 else { return }
-        let isCompact = available < Layout.regularMessageMinimumHeight
-        guard isCompact != isCompactHero else { return }
-        isCompactHero = isCompact
-        applyHeroSize()
-        setNeedsLayout()
+        guard room > 0 else { return false }
+        let isCompact = room < Layout.regularMessageMinimumHeight
+        guard isCompact == isCompactHero else {
+            isCompactHero = isCompact
+            applyHeroSize()
+            return true
+        }
+        guard isCompactHero, let onNeedsAccessoryRoom, !accessoryContainer.isHidden else { return false }
+        // What the hero group needs at the room's width, message included. Measured from the
+        // labels themselves, never the laid-out stack, which may already be squeezed.
+        let width = min(
+            Layout.messageMaximumWidth, messageGuide.layoutFrame.width - 2 * Layout.messageInset)
+        guard width > 0 else { return false }
+        let deficit = ceil(requiredHeroHeight(forWidth: width) - available)
+        guard deficit > 0, onNeedsAccessoryRoom(deficit) else { return false }
+        // An accessory the host hid entirely leaves the column
+        if accessoryContainer.subviews.allSatisfy(\.isHidden) {
+            accessoryContainer.isHidden = true
+        }
+        return true
+    }
+
+    /// The hero group's height at `width`: the hero, the title and the whole message, with the
+    /// gaps between them.
+    private func requiredHeroHeight(forWidth width: CGFloat) -> CGFloat {
+        let fitting = CGSize(width: width, height: .greatestFiniteMagnitude)
+        let heroView: UIView = hero == .stamp ? stampView : symbolView
+        let heroHeight = hero == .stamp
+            ? (stampHeightConstraint?.constant ?? Layout.stampSize.height)
+            : symbolView.intrinsicContentSize.height
+        return heroHeight
+            + messageStack.customSpacing(after: heroView)
+            + ceil(heroTitleLabel.sizeThatFits(fitting).height)
+            + messageStack.customSpacing(after: heroTitleLabel)
+            + ceil(heroMessageLabel.sizeThatFits(fitting).height)
     }
 
     private func applyHeroSize() {

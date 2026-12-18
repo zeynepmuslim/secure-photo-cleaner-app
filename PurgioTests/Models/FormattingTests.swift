@@ -27,6 +27,14 @@ struct FormattingTests {
     }
 
     @Test(arguments: [
+        (999, "999"), (9_999, "9999"), (10_000, "1万"), (25_000, "2.5万"), (25_999, "2.5万"),
+        (99_999, "9.9万"), (100_000, "10万"), (123_456, "12万"),
+    ])
+    func compactFormattedInChineseCountsTenThousands(value: Int, expected: String) {
+        #expect(value.compactFormatted(localization: "zh-Hans", suffix: "万") == expected)
+    }
+
+    @Test(arguments: [
         (done: 0, total: 10, percent: 0),
         (done: 5, total: 0, percent: 0),
         (done: 1, total: 1_000, percent: 1),
@@ -47,6 +55,29 @@ struct FormattingTests {
         #expect(megabyte.contains("MB"))
         #expect(!megabyte.contains("0,95") && !megabyte.contains("0.95"))
         #expect(Int64(3_000_000_000).formattedBytes().contains("GB"))
+    }
+
+    @Test func formattedBytesKeepsTrailingZeros() {
+        // 476.50 GB beside 494.38 GB: both keep two fraction digits.
+        let padded = Int64(476_500_000_000).formattedBytes(allowedUnits: [.useGB])
+        #expect(padded.contains("476,50") || padded.contains("476.50"))
+    }
+
+    @Test func formattedBytesWritesZeroAsANumber() {
+        #expect(Int64(0).formattedBytes().first?.isNumber == true)
+    }
+
+    @Test func savedSizesUseTheSharedByteFormat() {
+        // Analytics and the impact card once printed "3.17 GB" by hand, ignoring the language's decimal separator.
+        let bytes: Int64 = 3_400_000_000
+        let data = DashboardCardManager.AnalyticsData(
+            photosReviewed: 0, photosDeleted: 0, videosReviewed: 0, videosDeleted: 0, totalSavedBytes: bytes)
+        #expect(data.formattedTotalSaved == bytes.formattedBytes())
+
+        let directory = TemporaryDirectory()
+        let stats = StatsStore(directory: directory.url)
+        stats.recordDeletion(for: .image, bytes: bytes)
+        #expect(stats.formattedSpaceSaved() == bytes.formattedBytes())
     }
 
     @MainActor

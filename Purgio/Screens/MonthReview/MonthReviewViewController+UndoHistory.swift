@@ -74,6 +74,7 @@ extension MonthReviewViewController {
             switch action.actionType {
             case .delete:
                 statsStore.undoDeletion(for: mediaType, bytes: action.assetSize)
+                sessionBinIds.remove(action.assetLocalIdentifier)
                 sessionIncrementCount = max(0, sessionIncrementCount - 1)
             case .keep:
                 break
@@ -104,6 +105,7 @@ extension MonthReviewViewController: UndoHistoryDelegate {
         switch action.actionType {
         case .delete:
             statsStore.undoDeletion(for: mediaType, bytes: action.assetSize)
+            sessionBinIds.remove(identifier)
             sessionIncrementCount = max(0, sessionIncrementCount - 1)
         case .keep:
             break
@@ -116,6 +118,7 @@ extension MonthReviewViewController: UndoHistoryDelegate {
         case .delete:
             deleteBinStore.addAssetId(identifier)
             statsStore.recordDeletion(for: mediaType, bytes: action.assetSize)
+            sessionBinIds.insert(identifier)
             sessionIncrementCount += 1
         case .keep:
             KeptAssetsStore.shared.addAssetId(identifier)
@@ -132,6 +135,7 @@ extension MonthReviewViewController: UndoHistoryDelegate {
     }
 
     func didUndoAll(_ actions: [UndoAction]) {
+        AppLog.breadcrumb(.undo, "history: undo all \(actions.count)")
         revertUndoActions(actions)
         updateGlobalBinButtonIncrement()
         saveProgress()
@@ -140,6 +144,7 @@ extension MonthReviewViewController: UndoHistoryDelegate {
     }
 
     func didUndoActions(_ actions: [UndoAction]) {
+        AppLog.breadcrumb(.undo, "history: undo \(actions.count)")
         revertUndoActions(actions)
         updateGlobalBinButtonIncrement()
         saveProgress()

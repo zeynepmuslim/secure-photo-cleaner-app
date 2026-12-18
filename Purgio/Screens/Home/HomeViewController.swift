@@ -203,7 +203,10 @@ final class HomeViewController: UIViewController {
             let permission = AskPermissionBoardingViewController()
             permission.isModalInPresentation = true
             present(permission, animated: true)
+            return
         }
+
+        presentCrashReportPromptIfNeeded()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -220,6 +223,18 @@ final class HomeViewController: UIViewController {
 
     // MARK: - Notifications
     private func setupNotifications() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(photoAuthorizationGranted),
+            name: .photoAuthorizationGranted,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(crashReportAvailable),
+            name: .crashReportAvailable,
+            object: nil
+        )
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(storageAnalysisDidStart),
@@ -244,6 +259,19 @@ final class HomeViewController: UIViewController {
             name: .storageAnalysisDidFail,
             object: nil
         )
+    }
+
+    /// The permission sheet's dismissal doesn't bring `viewWillAppear`, so load what access just opened
+    @objc private func photoAuthorizationGranted() {
+        DispatchQueue.main.async { [weak self] in
+            self?.loadData(appliesFreshDashboard: true)
+        }
+    }
+
+    /// MetricKit delivers a crash after launch; offer it now if Home is up and the startup flow is done
+    @objc private func crashReportAvailable() {
+        guard hasRunStartupFlow else { return }
+        presentCrashReportPromptIfNeeded()
     }
 
     @objc private func storageAnalysisDidStart() {
@@ -514,7 +542,7 @@ final class HomeViewController: UIViewController {
     }
 
     @objc private func handleHelpTap() {
-        let onboardingVC = OnboardingViewController()
+        let onboardingVC = OnboardingViewController(isHelp: true)
 
         HapticFeedbackManager.shared.impact(intensity: .medium)
         present(onboardingVC, animated: true)
@@ -547,7 +575,9 @@ final class HomeViewController: UIViewController {
         }
     }
 
-    private func refreshDashboardCard() {
+    /// `appliesImmediately` shows the new card even before the user has left Home once (after the
+    /// permission grant the cached card was made without access)
+    private func refreshDashboardCard(appliesImmediately: Bool = false) {
         #if DEBUG
         if isPreview { return }
         #endif
@@ -560,7 +590,7 @@ final class HomeViewController: UIViewController {
             let content = await cardManager.generateSmartCard()
             guard !Task.isCancelled else { return }
 
-            if hasNavigatedAway {
+            if hasNavigatedAway || appliesImmediately {
                 await MainActor.run { [weak self] in
                     guard let self else { return }
                     dashboardCard.updateContent(content) { [weak self] action in
@@ -572,7 +602,7 @@ final class HomeViewController: UIViewController {
     }
 
     // MARK: - Data Loading
-    private func loadData() {
+    private func loadData(appliesFreshDashboard: Bool = false) {
         #if DEBUG
         if isPreview {
             loadResumeItems()
@@ -589,7 +619,7 @@ final class HomeViewController: UIViewController {
 
         updateStorageAnalysisView()
         storageManager.refreshIfNeeded()
-        refreshDashboardCard()
+        refreshDashboardCard(appliesImmediately: appliesFreshDashboard)
         loadResumeItems()
     }
 
@@ -636,26 +666,17 @@ final class HomeViewController: UIViewController {
 
     private func navigateToSimilarPhotos(monthKey: String?) {
         let monthTitle = monthKey.flatMap { cardManager.formatMonthKey($0) }
-        let vc = SimilarPhotosViewController(
-            assets: nil,
-            monthTitle: monthTitle,
-            monthKey: monthKey,
-            mediaType: .image
-        )
-        vc.navigationSource = .dashboard
+        let vc = SimilarPhotosViewController.makeScan(
+            monthTitle: monthTitle, monthKey: monthKey, mediaType: .image, navigationSource: .dashboard)
         navigateOnTab(index: 1, pushing: vc)
     }
 
     private func navigateToLargeFiles(monthKey: String?, mediaType: PHAssetMediaType) {
         if let monthKey = monthKey {
             let monthTitle = cardManager.formatMonthKey(monthKey)
-            let vc = MonthReviewViewController(
-                monthTitle: monthTitle,
-                monthKey: monthKey,
-                mediaType: mediaType,
-                filterContext: .largeFiles
-            )
-            vc.navigationSource = .dashboard
+            // Through the filter loading screen, so the deck comes sorted largest first
+            let vc = MonthFilterStatusStore.FilterType.largeFiles.makeViewController(
+                monthTitle: monthTitle, monthKey: monthKey, mediaType: mediaType, navigationSource: .dashboard)
             let tabIndex = mediaType == .video ? 2 : 1
             navigateOnTab(index: tabIndex, pushing: vc)
         } else {
@@ -701,14 +722,11 @@ final class HomeViewController: UIViewController {
     }
 
     private func navigateToLuckyTarget(mediaType: PHAssetMediaType, monthKey: String, filterContext: FilterContext) {
-        let monthTitle = cardManager.formatMonthKey(monthKey)
-        let vc = MonthReviewViewController(
-            monthTitle: monthTitle,
-            monthKey: monthKey,
-            mediaType: mediaType,
-            filterContext: filterContext
-        )
-        vc.navigationSource = .luckyPicker
+        // A sparse year's session ("year-2009") is titled with the year, as its hub is
+        let monthTitle = DateFormatterManager.year(fromYearKey: monthKey) ?? cardManager.formatMonthKey(monthKey)
+        // The shared filter route: Eyes Closed and Largest First scan on the loading screen first
+        let vc = MonthFilterStatusStore.FilterType(filterContext: filterContext).makeViewController(
+            monthTitle: monthTitle, monthKey: monthKey, mediaType: mediaType, navigationSource: .luckyPicker)
         let tabIndex = mediaType == .video ? 2 : 1
         navigateOnTab(index: tabIndex, pushing: vc)
     }

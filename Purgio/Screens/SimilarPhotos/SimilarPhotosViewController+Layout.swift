@@ -359,16 +359,37 @@ extension SimilarPhotosViewController {
 
     // MARK: Bin slot
 
-    /// The bin shows its count and opens this month's bin; it sits in the bottom row's slot.
+    /// The bin shows this month's count and opens this month's bin; it sits in the bottom row's slot.
     func configureGlobalBinButton() {
-        binController?.configureBinButton(
-            mode: .count(DeleteBinStore.shared.count),
-            monthKey: monthKey,
-            monthTitle: monthTitle,
-            tapHandler: nil)
+        refreshBinCount()
         binController?.showBinButton()
-        binSlotCount = DeleteBinStore.shared.count
+    }
+
+    /// Shows the bin's whole count at once, then refines it to this month's items off main
+    /// (`countBinAssets`), as the month's hub does; a year or a library scan keeps the whole count.
+    func refreshBinCount() {
+        binCountTask?.cancel()
+        let binIds = DeleteBinStore.shared.loadAssetIds()
+        applyBinCount(binIds.count)
+
+        guard !binIds.isEmpty, let binMonthKey else { return }
+        binCountTask = Task { [weak self] in
+            guard let self else { return }
+            let count = await self.photoLibraryService.countBinAssets(
+                withLocalIdentifiers: binIds, inMonthKey: binMonthKey)
+            guard !Task.isCancelled, count != binIds.count else { return }
+            await MainActor.run { self.applyBinCount(count) }
+        }
+    }
+
+    private func applyBinCount(_ count: Int) {
+        binSlotCount = count
         updateBinSlotWidth()
+        binController?.configureBinButton(
+            mode: .count(count),
+            monthKey: binMonthKey,
+            monthTitle: binMonthKey == nil ? nil : monthTitle,
+            tapHandler: nil)
     }
 
     func updateBinSlotWidth() {

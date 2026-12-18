@@ -26,6 +26,9 @@ private enum Strings {
     static func backToMonth(_ month: String) -> String {
         String(format: NSLocalizedString("monthReview.backToMonth", comment: "Back to the month's hub, e.g. 'Back to August'"), month)
     }
+    static func nextSession(_ title: String) -> String {
+        String(format: NSLocalizedString("monthReview.nextSession", comment: "Opens the next unfinished month or year, e.g. 'Next: July 2025'"), title)
+    }
     static func backToYear(_ year: String) -> String {
         String(format: NSLocalizedString("monthReview.backToYear", comment: "Back to the year's hub, e.g. 'Back to 2019'"), year)
     }
@@ -80,6 +83,8 @@ extension MonthReviewViewController {
         if filterContext != .none {
             // The filter found nothing in this month: it's done
             markEmptyFilterFinished()
+            // Nothing to review counts as done; updateStats() only fills the ring with a total
+            navProgressRing?.setProgress(1)
             let filterName = currentFilter.sentenceName(mediaType: mediaType)
             configureFilterEndState(
                 title: Strings.emptyFilterTitle(filter: filterName),
@@ -101,6 +106,7 @@ extension MonthReviewViewController {
 
     func showCompletionSummary() {
         guard !isShowingEndState else { return }
+        AppLog.breadcrumb(.review, "completion summary")
         saveProgress()
 
         let progressKey = makeProgressKey()
@@ -178,6 +184,10 @@ extension MonthReviewViewController {
                     self.navigationController?.popViewController(animated: true)
                 }
             })
+        // A short column (iPhone SE) keeps the message: the "Keep going" rows go first
+        emptyStateView.onNeedsAccessoryRoom = { [weak nextSteps] _ in
+            nextSteps?.shedForShortColumn() ?? false
+        }
     }
 
     /// The stamp over the month's split, the next unfinished month beside the bin's slot, and
@@ -199,7 +209,7 @@ extension MonthReviewViewController {
             title: Strings.completeTitle(shortSessionName),
             message: Strings.completeMessage(count: total, isVideo: mediaType == .video),
             accessory: splitCard,
-            actionTitle: next?.title ?? Strings.backToMonths,
+            actionTitle: next.map { Strings.nextSession($0.title) } ?? Strings.backToMonths,
             actionIcon: next == nil ? nil : "play.fill",
             onAction: next.map { next in { [weak self] in self?.openNextSession(title: next.title, key: next.key) } }
                 ?? backToMonths,
@@ -211,6 +221,11 @@ extension MonthReviewViewController {
 
     private func presentEndState() {
         isShowingEndState = true
+        // A year session titles itself with the current photo's month while swiping; the end
+        // state is about the whole year
+        if monthKey.hasPrefix("year-") {
+            title = monthTitle
+        }
 
         if emptyStateView.superview == nil {
             emptyStateView.translatesAutoresizingMaskIntoConstraints = false
@@ -387,7 +402,7 @@ extension MonthReviewViewController {
         in buckets: [PhotoLibraryService.MonthBucket]
     ) -> (title: String, key: String)? {
         // Everything older than this session; "yyyy-MM" keys sort by date
-        let floor = isYearSession ? "\(monthKey.dropFirst("year-".count))-00" : monthKey
+        let floor = DateFormatterManager.year(fromYearKey: monthKey).map { "\($0)-00" } ?? monthKey
         let yearTotals = Dictionary(grouping: buckets, by: { String($0.key.prefix(4)) })
             .mapValues { $0.reduce(0) { $0 + $1.totalCount } }
 
@@ -429,13 +444,10 @@ extension MonthReviewViewController {
         let otherBuckets = buckets.filter { $0.key != monthKey }
         guard let picked = otherBuckets.randomElement() else { return }
 
-        let newVC = MonthReviewViewController(
-            monthTitle: picked.title,
-            monthKey: picked.key,
-            mediaType: mediaType,
-            filterContext: filterContext
-        )
-        newVC.navigationSource = navigationSource
+        // The shared filter route, so Eyes Closed and Largest First scan the new month first
+        let newVC = MonthFilterStatusStore.FilterType(filterContext: filterContext).makeViewController(
+            monthTitle: picked.title, monthKey: picked.key, mediaType: mediaType,
+            navigationSource: navigationSource)
         replaceInNavigationStack(with: newVC)
     }
 }

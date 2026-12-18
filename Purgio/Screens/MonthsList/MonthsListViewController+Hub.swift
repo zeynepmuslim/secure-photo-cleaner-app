@@ -46,4 +46,31 @@ extension MonthsListViewController {
             destination.pushViewController(hub, animated: true)
         }
     }
+
+    /// A sparse year's section as the months list builds it (its months with their own records),
+    /// for opening the year's hub from another screen; nil when the year has no buckets or isn't
+    /// sparse (it's reviewed month by month then).
+    static func sparseYearSection(
+        year: String,
+        mediaType: PHAssetMediaType,
+        buckets: [PhotoLibraryService.MonthBucket]
+    ) -> YearSection? {
+        let progressStore = ReviewProgressStore.shared
+        let months = buckets.filter { $0.key.hasPrefix(year + "-") }.map { bucket -> MonthItem in
+            let progress = progressStore.getProgress(forMonthKey: bucket.key, mediaType: mediaType)
+            return MonthItem(
+                title: bucket.title,
+                key: bucket.key,
+                currentPhotoCount: bucket.totalCount,
+                reviewedCount: progress.reviewedCount,
+                keptCount: progress.keptCount,
+                deletedCount: progress.deletedCount,
+                storedCount: progress.storedCount,
+                originalTotalCount: progress.originalTotalCount,
+                mediaType: mediaType)
+        }
+        guard !months.isEmpty else { return nil }
+        let section = YearSection(year: year, months: months)
+        return section.isSparse ? section : nil
+    }
 }

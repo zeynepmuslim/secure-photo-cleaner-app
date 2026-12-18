@@ -111,6 +111,33 @@ enum ReviewProgressMath {
             total: total)
     }
 
+    // MARK: - Replaced items
+
+    /// A complete record whose session now holds items that aren't processed (one was deleted and
+    /// another added, so the total didn't change): reviewed drops to what's processed, deleted, kept
+    /// and stored are clamped to it in that order, and `currentIndex` to it; the total stays. Nil when
+    /// the record isn't complete or every live item is processed. Applied after the total resync.
+    static func reopenedForUnprocessed(_ record: ReviewCounts, liveCount: Int, processedCount: Int) -> ReviewCounts? {
+        guard record.total > 0, record.reviewed >= record.total else { return nil }
+        let processed = max(0, processedCount)
+        guard processed < liveCount else { return nil }
+        let reviewed = min(record.reviewed, processed)
+        let deleted = min(record.deleted, reviewed)
+        let kept = min(record.kept, max(0, reviewed - deleted))
+        let stored = min(record.stored, max(0, reviewed - deleted - kept))
+        return ReviewCounts(
+            currentIndex: min(record.currentIndex, processed),
+            reviewed: reviewed, deleted: deleted, kept: kept, stored: stored,
+            total: record.total)
+    }
+
+    // MARK: - Session bin increment
+
+    /// The deck's "+N": how many of the ids this session put in the bin are still there.
+    static func sessionBinIncrement(sessionIds: Set<String>, isInBin: (String) -> Bool) -> Int {
+        sessionIds.reduce(0) { $0 + (isInBin($1) ? 1 : 0) }
+    }
+
     // MARK: - Deck start
 
     /// Index of the first item still to review: not processed, and not an iCloud-only item being

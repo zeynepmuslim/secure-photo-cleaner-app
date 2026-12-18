@@ -17,6 +17,9 @@ private enum Strings {
     static let albumFavorites = NSLocalizedString("storeTutorial.albumFavorites", comment: "Fake album name: Favorites")
     static let albumSelfies = NSLocalizedString("storeTutorial.albumSelfies", comment: "Fake album name: Selfies")
     static let albumWillBeStored = NSLocalizedString("undoAction.willBeStored", comment: "Will Be Stored album")
+    static let title = NSLocalizedString("storeTutorial.title", comment: "Store tutorial title, opened from Settings")
+    static let message = NSLocalizedString("storeTutorial.message", comment: "Store tutorial explanation, opened from Settings")
+    static let gotIt = NSLocalizedString("storeTutorial.gotIt", comment: "Store tutorial close button")
 }
 
 private enum WithContentTimings {
@@ -33,7 +36,6 @@ private enum WithContentTimings {
 private enum WithoutContentTimings {
     static let cellInsertDelay: TimeInterval = 0.3
     static let cellPopDuration: TimeInterval = 0.5
-    static let dismissDelay: TimeInterval = 1.0
 }
 
 private enum Layout {
@@ -49,6 +51,10 @@ private enum Layout {
     static let logoClearance: CGFloat = 12
     static let gradientViewRatio: CGFloat = 0.5
     static let gradientGridRatio: CGFloat = 0.6
+    /// The explanation under the grid, shown when the sheet is opened from Settings.
+    static let footerTitleToMessage: CGFloat = 8
+    static let footerMessageToButton: CGFloat = 24
+    static let footerMessageSize: CGFloat = 15
 }
 
 final class StoreTutorialSheetViewController: UIViewController {
@@ -70,6 +76,9 @@ final class StoreTutorialSheetViewController: UIViewController {
         var collectionHeight: CGFloat
         var logoCenterY: CGFloat
         var isHorizontalSplit: Bool
+        /// The footer's center from the safe area's center (Duo sideways: the trailing half).
+        var footerCenterOffset: CGFloat = 0
+        var footerHalfWidth: CGFloat?
     }
 
     private let storedAsset: PHAsset?
@@ -103,6 +112,48 @@ final class StoreTutorialSheetViewController: UIViewController {
         imageView.translatesAutoresizingMaskIntoConstraints = false
         return imageView
     }()
+
+    private let footerTitleLabel: UILabel = {
+        let label = UILabel()
+        label.font = ThemeManager.Fonts.boldTitle
+        label.textColor = .label
+        label.textAlignment = .center
+        label.numberOfLines = 0
+        label.text = Strings.title
+        label.accessibilityTraits = .header
+        return label
+    }()
+
+    private let footerMessageLabel: UILabel = {
+        let label = UILabel()
+        label.font = .systemFont(ofSize: Layout.footerMessageSize, weight: .regular)
+        label.textColor = .secondaryLabel
+        label.textAlignment = .center
+        label.numberOfLines = 0
+        label.text = Strings.message
+        return label
+    }()
+
+    private let gotItButton: DynamicGlassButton = {
+        let button = DynamicGlassButton()
+        button.accessibilityIdentifier = "storeTutorial.gotIt"
+        return button
+    }()
+
+    /// Title, line and Got it under the grid; only without a stored asset (opened from Settings).
+    private let footerStack: UIStackView = {
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.alignment = .fill
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        return stack
+    }()
+
+    private var footerCenterXConstraint: NSLayoutConstraint?
+    private var footerHalfWidthConstraint: NSLayoutConstraint?
+
+    /// One title size for every tile (`FakeAlbumCell.titleFontSize`), recomputed with the grid.
+    private var albumTitleFontSize = FakeAlbumCell.maximumTitleSize
 
     private let gridLayout = AlbumGridLayout()
     private var appliedGeometry: GridGeometry?
@@ -183,6 +234,7 @@ final class StoreTutorialSheetViewController: UIViewController {
         let key = "\(traits.userInterfaceStyle.rawValue)-\(traits.userInterfaceLevel.rawValue)"
         guard key != appliedGradientTraitsKey else { return }
         appliedGradientTraitsKey = key
+        if !hasContent { applyGotItStyle() }
         let background = UIColor.systemBackground.resolvedColor(with: traits)
         topGradient.colors = [background, background.withAlphaComponent(0.0)]
     }
@@ -227,6 +279,36 @@ final class StoreTutorialSheetViewController: UIViewController {
         view.addSubview(collectionView)
         view.addSubview(topGradient)
         view.addSubview(logoImageView)
+
+        guard !hasContent else { return }
+        footerStack.addArrangedSubview(footerTitleLabel)
+        footerStack.addArrangedSubview(footerMessageLabel)
+        footerStack.addArrangedSubview(gotItButton)
+        footerStack.setCustomSpacing(Layout.footerTitleToMessage, after: footerTitleLabel)
+        footerStack.setCustomSpacing(Layout.footerMessageToButton, after: footerMessageLabel)
+        view.addSubview(footerStack)
+        gotItButton.addTarget(self, action: #selector(handleGotIt), for: .touchUpInside)
+        applyGotItStyle()
+    }
+
+    /// The ink button; the glass doesn't keep a dynamic color, so the title is pure black or
+    /// white set as an attribute, resolved per appearance (as in the Similar help sheet).
+    private func applyGotItStyle() {
+        let ink: UIColor = traitCollection.userInterfaceStyle == .dark ? .black : .white
+        let title = NSAttributedString(string: Strings.gotIt, attributes: [
+            .font: UIFont.systemFont(ofSize: 17, weight: .bold),
+            .foregroundColor: ink,
+        ])
+        gotItButton.configure(
+            attributedTitle: title,
+            style: .prominent,
+            backgroundColor: UIColor.label.resolvedColor(with: traitCollection),
+            foregroundColor: ink)
+    }
+
+    @objc private func handleGotIt() {
+        HapticFeedbackManager.shared.impact(intensity: .light)
+        dismiss(animated: true)
     }
 
     private func setupConstraint() {
@@ -258,6 +340,28 @@ final class StoreTutorialSheetViewController: UIViewController {
             logoImageView.widthAnchor.constraint(equalToConstant: Layout.logoSize),
             logoImageView.heightAnchor.constraint(equalToConstant: Layout.logoSize)
         ])
+
+        guard !hasContent else { return }
+        let padding = GeneralConstants.EdgePadding.content
+        let centerX = footerStack.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor)
+        let halfWidth = footerStack.widthAnchor.constraint(equalToConstant: 0)
+        halfWidth.isActive = false
+        let preferredWidth = footerStack.widthAnchor.constraint(
+            equalToConstant: GeneralConstants.SheetColumn.maximumWidth)
+        preferredWidth.priority = .defaultHigh
+        footerCenterXConstraint = centerX
+        footerHalfWidthConstraint = halfWidth
+        NSLayoutConstraint.activate([
+            centerX,
+            preferredWidth,
+            footerStack.leadingAnchor.constraint(
+                greaterThanOrEqualTo: view.safeAreaLayoutGuide.leadingAnchor, constant: padding),
+            footerStack.trailingAnchor.constraint(
+                lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -padding),
+            footerStack.bottomAnchor.constraint(
+                equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -GeneralConstants.EdgePadding.medium),
+            gotItButton.heightAnchor.constraint(equalToConstant: GeneralConstants.ButtonSize.large)
+        ])
     }
 
     // MARK: - Grid Layout
@@ -274,31 +378,64 @@ final class StoreTutorialSheetViewController: UIViewController {
         let gridWidth = bounds.width - insets.left - insets.right
         let isFolded = FoldRegion.activeFold(in: view) != nil
         let fold = FoldRegion.splittingFold(in: view)
+        // Without a stored asset the explanation sits under the grid; its frame doesn't depend
+        // on the grid, so the grid ends above it.
+        let contentBottom = hasContent ? bounds.height : footerStack.frame.minY
 
-        let geometry: GridGeometry
+        var geometry: GridGeometry
         if let fold, fold.height > fold.width {
-            geometry = fittedGeometry(viewHeight: bounds.height, safeTop: insets.top) { gridBottom in
+            geometry = fittedGeometry(viewHeight: contentBottom, safeTop: insets.top) { gridBottom in
                 self.verticalSplitGeometry(
                     fold: fold, isFolded: isFolded, gridWidth: gridWidth, gridBottom: gridBottom, insets: insets)
+            }
+            if !hasContent {
+                // Held sideways the footer keeps to the trailing half, so Got it isn't on the fold
+                var foldCenter = fold.midX - insets.left
+                if view.effectiveUserInterfaceLayoutDirection == .rightToLeft {
+                    foldCenter = gridWidth - foldCenter
+                }
+                let halfStart = foldCenter + (isFolded ? fold.width : GeneralConstants.Spacer.foldGap) / 2
+                let halfWidth = max(0, gridWidth - halfStart - 2 * GeneralConstants.EdgePadding.content)
+                geometry.footerHalfWidth = halfWidth
+                geometry.footerCenterOffset = halfStart + GeneralConstants.EdgePadding.content
+                    + halfWidth / 2 - gridWidth / 2
             }
         } else if let fold, traitCollection.horizontalSizeClass == .regular {
             geometry = horizontalSplitGeometry(
                 fold: fold, isFolded: isFolded, gridWidth: gridWidth,
-                gridBottom: bounds.height - Layout.bottomSpacing, safeTop: insets.top)
+                gridBottom: contentBottom - Layout.bottomSpacing, safeTop: insets.top)
         } else {
-            geometry = fittedGeometry(viewHeight: bounds.height, safeTop: insets.top) { gridBottom in
+            geometry = fittedGeometry(viewHeight: contentBottom, safeTop: insets.top) { gridBottom in
                 self.singleGeometry(gridWidth: gridWidth, gridBottom: gridBottom, safeTop: insets.top)
             }
         }
 
         guard geometry != appliedGeometry else { return }
+        let footerMoved = geometry.footerCenterOffset != appliedGeometry?.footerCenterOffset
+            || geometry.footerHalfWidth != appliedGeometry?.footerHalfWidth
         appliedGeometry = geometry
+
+        if !hasContent, footerMoved {
+            footerCenterXConstraint?.constant = geometry.footerCenterOffset
+            if let halfWidth = geometry.footerHalfWidth {
+                footerHalfWidthConstraint?.constant = halfWidth
+                footerHalfWidthConstraint?.isActive = true
+            } else {
+                footerHalfWidthConstraint?.isActive = false
+            }
+            // The footer's height can change with its width; the grid follows on the next pass
+            view.setNeedsLayout()
+        }
 
         collectionTopConstraint?.constant = geometry.collectionTop
         collectionHeightConstraint?.constant = geometry.collectionHeight
         logoCenterYConstraint?.constant = geometry.logoCenterY
         gradientViewHeightConstraint?.isActive = !geometry.isHorizontalSplit
         gradientGridHeightConstraint?.isActive = geometry.isHorizontalSplit
+
+        let titles = albums.map(\.title) + [Strings.albumWillBeStored]
+        albumTitleFontSize = FakeAlbumCell.titleFontSize(fitting: titles, cellSize: geometry.cellSize)
+        collectionView.visibleCells.forEach { ($0 as? FakeAlbumCell)?.setTitleFontSize(albumTitleFontSize) }
 
         gridLayout.cellSize = geometry.cellSize
         gridLayout.columns = geometry.columns
@@ -476,6 +613,7 @@ final class StoreTutorialSheetViewController: UIViewController {
             sfSymbol: "archivebox.fill",
             tint: ThemeManager.Colors.statusYellow
         )
+        overlay.setTitleFontSize(albumTitleFontSize)
         overlay.transform = CGAffineTransform(scaleX: 0.3, y: 0.3)
         overlay.alpha = 0
         view.addSubview(overlay)
@@ -511,10 +649,8 @@ final class StoreTutorialSheetViewController: UIViewController {
             }
         #endif
 
-        guard let storedAsset else {
-            scheduleDismiss()
-            return
-        }
+        // Opened from Settings: the sheet stays, with its explanation, until it's closed
+        guard let storedAsset else { return }
 
         let flyWork = DispatchWorkItem { [weak self] in
             self?.flyPhotoIntoCell(asset: storedAsset)
@@ -617,7 +753,8 @@ final class StoreTutorialSheetViewController: UIViewController {
     #endif
 
     private func scheduleDismiss() {
-        let delay = hasContent ? WithContentTimings.dismissDelay : WithoutContentTimings.dismissDelay
+        guard hasContent else { return }
+        let delay = WithContentTimings.dismissDelay
         let work = DispatchWorkItem { [weak self] in
             self?.dismiss(animated: true)
         }
@@ -644,6 +781,7 @@ extension StoreTutorialSheetViewController: UICollectionViewDataSource {
             as! FakeAlbumCell
         let album = albums[indexPath.item]
         cell.configure(title: album.title, sfSymbol: album.sfSymbol, tint: album.tint, showBadge: album.showBadge)
+        cell.setTitleFontSize(albumTitleFontSize)
         return cell
     }
 }

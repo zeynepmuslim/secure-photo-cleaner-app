@@ -194,7 +194,6 @@
 			buildPhases = (
 				D7FA11A12FB0000100C0DE01 /* Forbidden API check */,
 				D7FA11A22FB0000100C0DE01 /* Localization check */,
-				D7D664532F897FF900C9E13A /* Generate Localizable.xcstrings */,
 				D71132962F088869006A030E /* Sources */,
 				D71132972F088869006A030E /* Frameworks */,
 				D71132982F088869006A030E /* Resources */,
@@ -317,6 +316,12 @@
 				en,
 				Base,
 				tr,
+				es,
+				fr,
+				de,
+				ja,
+				"zh-Hans",
+				ko,
 			);
 			mainGroup = D71132912F088869006A030E;
 			minimizedProjectReferenceProxies = 1;
@@ -370,25 +375,6 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		D7D664532F897FF900C9E13A /* Generate Localizable.xcstrings */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Generate Localizable.xcstrings";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "python3 \"${SRCROOT}/Localization/csv_to_xcstrings.py\" --csv \"${SRCROOT}/Localization/translations.csv\" --output \"${SRCROOT}/Localizable.xcstrings\"\n";
-		};
 		D7FA11A12FB0000100C0DE01 /* Forbidden API check */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -492,8 +478,8 @@
 				INFOPLIST_FILE = Purgio/Application/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Purgio;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Allow deletion of photos you choose to remove from the delete bin.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Allow access to your photo library so you can review and clean up photos by month.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Purgio adds the photos you swipe up to the “Will Be Stored” album.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Purgio shows your photos and videos month by month so you can decide what to keep. Nothing leaves your iPhone.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
@@ -505,7 +491,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zeynepmuslim.purgio;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -532,8 +518,8 @@
 				INFOPLIST_FILE = Purgio/Application/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Purgio;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Allow deletion of photos you choose to remove from the delete bin.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Allow access to your photo library so you can review and clean up photos by month.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Purgio adds the photos you swipe up to the “Will Be Stored” album.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Purgio shows your photos and videos month by month so you can decide what to keep. Nothing leaves your iPhone.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
@@ -545,7 +531,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zeynepmuslim.purgio;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -781,7 +767,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zeynepmuslim.purgio.StorageAnalysisWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -812,7 +798,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zeynepmuslim.purgio.StorageAnalysisWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

@@ -62,6 +62,29 @@ extension MonthFilterStatusStore.FilterType {
         }
     }
 
+    /// The PhotoKit subtype a subtype filter reviews; nil for the filters that scan or take everything
+    var mediaSubtype: PHAssetMediaSubtype? {
+        switch self {
+        case .screenshots: return .photoScreenshot
+        case .screenRecordings: return .videoScreenRecording
+        case .slowMotion: return .videoHighFrameRate
+        case .timeLapse: return .videoTimelapse
+        case .allContent, .similar, .largeFiles, .eyesClosed: return nil
+        }
+    }
+
+    /// The subtype filters with nothing of their kind in a session, from each filter's count:
+    /// those are finished ("All caught up"), as a filter that returns nothing is. A filter
+    /// without a count (unknown) or without a subtype is never in the result.
+    static func emptySubtypeFilters(
+        counts: [MonthFilterStatusStore.FilterType: Int]
+    ) -> [MonthFilterStatusStore.FilterType] {
+        counts.compactMap { filter, count in
+            filter.mediaSubtype != nil && count == 0 ? filter : nil
+        }
+        .sorted { $0.rawValue < $1.rawValue }
+    }
+
     func cardTitle(mediaType: PHAssetMediaType) -> String {
         switch self {
         case .allContent: return mediaType == .video ? Strings.allVideosTitle : Strings.allPhotosTitle
@@ -167,8 +190,8 @@ extension MonthFilterStatusStore.FilterType {
         }
     }
 
-    /// The screen that reviews this filter: Similar has its own, Largest First and Eyes Closed go
-    /// through the processing screen, everything else is the deck. A year session hands over its
+    /// The screen that reviews this filter: Similar, Largest First and Eyes Closed go through the
+    /// processing screen (Similar then opens its own list), everything else is the deck. A year session hands over its
     /// preloaded assets (`yearAssets`); a month's screens fetch their own.
     func makeViewController(
         monthTitle: String, monthKey: String, mediaType: PHAssetMediaType,
@@ -176,10 +199,9 @@ extension MonthFilterStatusStore.FilterType {
     ) -> UIViewController {
         switch self {
         case .similar:
-            let similar = SimilarPhotosViewController(
-                assets: yearAssets, monthTitle: monthTitle, monthKey: monthKey, mediaType: mediaType)
-            similar.navigationSource = navigationSource
-            return similar
+            return SimilarPhotosViewController.makeScan(
+                monthTitle: monthTitle, monthKey: monthKey, mediaType: mediaType,
+                yearAssets: yearAssets, navigationSource: navigationSource)
         case .largeFiles, .eyesClosed:
             let config: ProcessingConfig = self == .largeFiles ? .largeFiles(mediaType: mediaType) : .eyesClosed()
             let loading: ProcessingLoadingViewController

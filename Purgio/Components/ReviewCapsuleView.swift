@@ -19,6 +19,8 @@ final class ReviewCapsuleView: UIView {
         static let maximumOutlineScale: CGFloat = 2
         static let segmentGap: CGFloat = 1
         static let minimumSegmentHeight: CGFloat = 3
+        /// A decided segment inside a band too short for the full minimum keeps this share of it
+        static let bandSliverRatio: CGFloat = 1.0 / 3.0
         static let outlineWidth: CGFloat = 1.5
         static let outlineDashPattern: [NSNumber] = [3, 2.5]
         /// The finished capsule is this much narrower than the slot
@@ -215,29 +217,63 @@ final class ReviewCapsuleView: UIView {
         }
     }
 
-    /// Proportional heights with every non-zero segment raised to the minimum; the extra comes
-    /// from the largest segment, so the segments and their gaps still add up to `barHeight`.
+    /// The segments' heights; the decided part keeps the reviewed share's height (see the static overload)
     private func segmentHeights(barHeight: CGFloat) -> [CGFloat] {
         Self.segmentHeights(
             values: segmentValues, barHeight: barHeight, gap: segmentGap,
             minimumHeight: Layout.minimumSegmentHeight * sizeScale)
     }
 
-    /// The height math on its own: `values` bottom-up, `gap` between visible segments, and
-    /// `minimumHeight` for every non-zero one.
+    /// The height math on its own: `values` bottom-up (delete, keep, store, left), `gap` between
+    /// visible segments, and `minimumHeight` for a non-zero one. With something left, the decided
+    /// segments together keep their true share of the capsule (at least `minimumHeight`, and leaving
+    /// `minimumHeight` for what's left); their minimums come out of that band, never out of what's
+    /// left, so a few swipes never look like a third of the month. The heights and the gaps between
+    /// visible segments add up to `barHeight`.
     static func segmentHeights(values segmentValues: [CGFloat], barHeight: CGFloat, gap segmentGap: CGFloat,
                                minimumHeight: CGFloat) -> [CGFloat] {
         let sum = segmentValues.reduce(0, +)
         let visibleCount = segmentValues.filter { $0 > 0 }.count
         guard sum > 0, visibleCount > 0 else { return segmentValues.map { _ in 0 } }
 
-        let available = max(0, barHeight - segmentGap * CGFloat(visibleCount - 1))
-        var heights = segmentValues.map { available * $0 / sum }
+        guard let leftIndex = segmentValues.indices.last else { return segmentValues.map { _ in 0 } }
+        let decidedValues = Array(segmentValues[..<leftIndex])
+        let decided = decidedValues.reduce(0, +)
+        let left = segmentValues[leftIndex]
+
+        // Nothing left or nothing decided: there's no "left" to take minimums from unfairly
+        guard decided > 0, left > 0 else {
+            let available = max(0, barHeight - segmentGap * CGFloat(visibleCount - 1))
+            return proportionalHeights(values: segmentValues, total: available, minimumHeight: minimumHeight)
+        }
+
+        // The decided band and what's left, one gap apart
+        let room = max(0, barHeight - segmentGap)
+        let upperBound = max(0, room - minimumHeight)
+        let band = min(max(room * decided / sum, min(minimumHeight, upperBound)), upperBound)
+
+        // Inside the band (its gaps included), every decided segment keeps at least a sliver
+        let decidedVisible = CGFloat(decidedValues.filter { $0 > 0 }.count)
+        let innerGaps = segmentGap * (decidedVisible - 1)
+        let sliver = minimumHeight * Layout.bandSliverRatio
+        let bandForSegments = max(band - innerGaps, sliver * decidedVisible)
+        let bandMinimum = min(minimumHeight, bandForSegments / decidedVisible)
+        var heights = proportionalHeights(values: decidedValues, total: bandForSegments, minimumHeight: bandMinimum)
+        heights.append(max(0, room - bandForSegments - innerGaps))
+        return heights
+    }
+
+    /// Proportional heights over `total`, every non-zero value raised to `minimumHeight`, the extra
+    /// taken from the largest
+    private static func proportionalHeights(values: [CGFloat], total: CGFloat, minimumHeight: CGFloat) -> [CGFloat] {
+        let sum = values.reduce(0, +)
+        guard sum > 0 else { return values.map { _ in 0 } }
+        var heights = values.map { total * $0 / sum }
         guard let largestIndex = heights.indices.max(by: { heights[$0] < heights[$1] }) else { return heights }
 
         var deficit: CGFloat = 0
         for index in heights.indices where index != largestIndex {
-            if segmentValues[index] > 0 && heights[index] < minimumHeight {
+            if values[index] > 0 && heights[index] < minimumHeight {
                 deficit += minimumHeight - heights[index]
                 heights[index] = minimumHeight
             }

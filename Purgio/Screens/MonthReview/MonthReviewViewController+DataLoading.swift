@@ -11,6 +11,7 @@ import UIKit
 extension MonthReviewViewController {
 
     func loadPhotos() {
+        AppLog.breadcrumb(.review, "deck load: \(mediaType == .video ? "videos" : "photos"), filter \(filterContext), year \(monthKey.hasPrefix("year-"))")
         let currentMonthKey = monthKey
         let currentProgressKey = makeProgressKey()
         let currentMediaType = mediaType
@@ -91,6 +92,8 @@ extension MonthReviewViewController {
 
                     case .completed(let assets):
                         processedAssets = assets
+                    case .similarCompleted:
+                        break
                     case .cancelled:
                         return
                     }

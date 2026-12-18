@@ -17,7 +17,7 @@ RULES=(
   'UIApplication\.shared\.connectedScenes|Walking connectedScenes for a window is forbidden: use view.window / view.window?.windowScene.'
   'UIGraphicsBeginImageContext|UIGraphicsBeginImageContext is forbidden: use UIGraphicsImageRenderer.'
   'PHPickerViewController|PHPickerViewController does not expand limited access: use PHPhotoLibrary.shared().presentLimitedLibraryPicker(from:).'
-  'String\(localized:|String(localized:) is forbidden: use NSLocalizedString("<screen>.<key>", comment:) with a key in Localization/translations.csv.'
+  'String\(localized:|String(localized:) is forbidden: use NSLocalizedString("<screen>.<key>", comment:) with a key in Localizable.xcstrings.'
   'userInterfaceIdiom|userInterfaceIdiom is forbidden: branch on traitCollection size classes or view bounds instead.'
   '\binterfaceOrientation\b|interfaceOrientation is forbidden: use view bounds / windowScene.effectiveGeometry.'
 )

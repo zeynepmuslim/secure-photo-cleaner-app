@@ -50,6 +50,9 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
         let key: String
         let title: String
         let totalCount: Int
+        /// The month's asset ids, gathered by the same enumeration (cached with the buckets), so the
+        /// months list can tell a complete month that gained an unreviewed item without fetching
+        var assetIds: [String] = []
     }
 
     private let cacheQueue = DispatchQueue(label: "com.purgio.monthBucketsCache")
@@ -184,7 +187,7 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
                 fetchOptions.predicate = NSPredicate(format: "mediaType == %d", mediaType.rawValue)
 
                 let assets = PHAsset.fetchAssets(with: fetchOptions)
-                var buckets: [String: (date: Date, count: Int)] = [:]
+                var buckets: [String: (date: Date, ids: [String])] = [:]
                 let calendar = Calendar.current
                 let dateManager = DateFormatterManager.shared
 
@@ -197,19 +200,20 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
                     let components = calendar.dateComponents([.year, .month], from: creationDate)
                     guard let bucketDate = calendar.date(from: components) else { return }
                     let key = dateManager.monthKey(from: bucketDate)
-                    if let existing = buckets[key] {
-                        buckets[key] = (existing.date, existing.count + 1)
+                    if buckets[key] != nil {
+                        buckets[key]?.ids.append(asset.localIdentifier)
                     } else {
-                        buckets[key] = (bucketDate, 1)
+                        buckets[key] = (bucketDate, [asset.localIdentifier])
                     }
                 }
 
                 let sortedBuckets =
                     buckets
-                    .map { (key: $0.key, date: $0.value.date, count: $0.value.count) }
+                    .map { (key: $0.key, date: $0.value.date, ids: $0.value.ids) }
                     .sorted { $0.date > $1.date }
                     .map {
-                        MonthBucket(key: $0.key, title: dateManager.displayMonth(from: $0.date), totalCount: $0.count)
+                        MonthBucket(key: $0.key, title: dateManager.displayMonth(from: $0.date),
+                                    totalCount: $0.ids.count, assetIds: $0.ids)
                     }
 
                 self?.setCachedMonthBuckets(sortedBuckets, mediaType: mediaType)
@@ -235,7 +239,10 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
     func countBinAssets(withLocalIdentifiers ids: [String], inMonthKey monthKey: String) async -> Int {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                guard let dateRange = DateFormatterManager.shared.monthDateRange(forMonthKey: monthKey) else {
+                // A year session key ("year-2012") counts the whole year, as fetchPhotos(forMonthKey:) fetches it
+                let dateManager = DateFormatterManager.shared
+                guard let dateRange = dateManager.monthDateRange(forMonthKey: monthKey)
+                    ?? dateManager.yearDateRange(forYearKey: monthKey) else {
                     continuation.resume(returning: 0)
                     return
                 }
@@ -413,29 +420,51 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
 
     // MARK: - Will Be Stored Album Management
 
-    /// Get or create the "Will Be Stored" album
+    /// The album's English title, the one every version before localization created it with.
+    private static let legacyWillBeStoredAlbumTitle = "Will Be Stored"
+
+    /// The "Will Be Stored" album, or nil when it doesn't exist. Found by the saved local identifier first, then by
+    /// title (the localized one, then the English one older versions used), so a language change or a renamed album
+    /// never leads to a second album. A match by title has its identifier saved for next time. Fetches synchronously:
+    /// call it off main.
+    private func findWillBeStoredAlbum() -> PHAssetCollection? {
+        let settings = SettingsStore.shared
+        if let identifier = settings.willBeStoredAlbumIdentifier,
+           let album = PHAssetCollection.fetchAssetCollections(
+               withLocalIdentifiers: [identifier], options: nil).firstObject {
+            return album
+        }
+        var titles = [Strings.willBeStoredAlbumTitle]
+        if !titles.contains(Self.legacyWillBeStoredAlbumTitle) {
+            titles.append(Self.legacyWillBeStoredAlbumTitle)
+        }
+        for title in titles {
+            let fetchOptions = PHFetchOptions()
+            fetchOptions.predicate = NSPredicate(format: "title = %@", title)
+            if let album = PHAssetCollection.fetchAssetCollections(
+                with: .album, subtype: .any, options: fetchOptions).firstObject {
+                settings.willBeStoredAlbumIdentifier = album.localIdentifier
+                return album
+            }
+        }
+        return nil
+    }
+
+    /// Get or create the "Will Be Stored" album. A new album takes the localized title ("Depolanacak" in Turkish);
+    /// an existing one keeps its name.
     func getOrCreateWillBeStoredAlbum() async -> PHAssetCollection? {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                let albumName = "Will Be Stored"
-
-                // Check if album already exists
-                let fetchOptions = PHFetchOptions()
-                fetchOptions.predicate = NSPredicate(format: "title = %@", albumName)
-                let collections = PHAssetCollection.fetchAssetCollections(
-                    with: .album, subtype: .any, options: fetchOptions)
-
-                if let existingAlbum = collections.firstObject {
+                if let existingAlbum = self.findWillBeStoredAlbum() {
                     continuation.resume(returning: existingAlbum)
                     return
                 }
 
-                //then create it
                 var albumPlaceholder: PHObjectPlaceholder?
                 do {
                     try PHPhotoLibrary.shared().performChangesAndWait {
                         let createAlbumRequest = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(
-                            withTitle: albumName)
+                            withTitle: Strings.willBeStoredAlbumTitle)
                         albumPlaceholder = createAlbumRequest.placeholderForCreatedAssetCollection
                     }
 
@@ -445,6 +474,7 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
                             withLocalIdentifiers: [placeholder.localIdentifier], options: nil
                         ).firstObject
                     {
+                        SettingsStore.shared.willBeStoredAlbumIdentifier = album.localIdentifier
                         continuation.resume(returning: album)
                     } else {
                         continuation.resume(returning: nil)
@@ -487,9 +517,14 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
         PHPhotoLibrary.shared().unregisterChangeObserver(self)
     }
 
+    /// Removes an asset from the "Will Be Stored" album. Never creates the album: with none there is nothing to remove.
     func removeAssetFromWillBeStoredAlbum(asset: PHAsset) async -> Bool {
-        guard let album = await getOrCreateWillBeStoredAlbum() else {
-            print("Failed to get or create 'Will Be Stored' album")
+        let album: PHAssetCollection? = await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(returning: self.findWillBeStoredAlbum())
+            }
+        }
+        guard let album else {
             return false
         }
 
@@ -512,6 +547,13 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
             }
         }
     }
+}
+
+// MARK: - Strings
+
+private enum Strings {
+    static let willBeStoredAlbumTitle = NSLocalizedString(
+        "photoLibrary.willBeStoredAlbum", comment: "Title of the Photos album that swiped-up photos are added to")
 }
 
 // MARK: - Notification Names

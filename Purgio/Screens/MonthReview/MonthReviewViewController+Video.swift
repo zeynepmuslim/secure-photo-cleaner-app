@@ -41,6 +41,37 @@ extension MonthReviewViewController {
             controls.heightAnchor.constraint(equalToConstant: VideoControlsLayout.splitHeight)
         ]
         NSLayoutConstraint.activate(videoControlsOverlayConstraints)
+
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handleVideoControlsTap(_:)))
+        tap.cancelsTouchesInView = false
+        tap.delegate = self
+        cardContainerView.addGestureRecognizer(tap)
+        videoControlsTapGesture = tap
+    }
+
+    /// A tap on the video outside its controls hides the play button and the controls, or shows
+    /// them again. Only for this video: the next one starts with them showing (`cleanup()`).
+    @objc func handleVideoControlsTap(_ gesture: UITapGestureRecognizer) {
+        guard gesture.state == .ended, isTopVideoShowingControls else { return }
+        HapticFeedbackManager.shared.impact(intensity: .light)
+        videoController.setHiddenByUser(!videoController.isHiddenByUser, animated: true)
+    }
+
+    /// The top card is a video whose play button is in use (not a placeholder, not mid-swipe)
+    private var isTopVideoShowingControls: Bool {
+        guard !isLoadingPhotos, !isAnimatingSwipe, !isShowingEndState,
+              currentIndex < reviewAssets.count,
+              reviewAssets[currentIndex].asset.mediaType == .video else { return false }
+        return !videoController.playPauseButton.isHidden
+    }
+
+    /// Puts the play button and the controls back after a drag or a pinch, unless the user hid them.
+    func restoreVideoControlsAfterGesture() {
+        guard currentIndex < reviewAssets.count,
+              reviewAssets[currentIndex].asset.mediaType == .video,
+              !videoController.isHiddenByUser else { return }
+        videoController.playPauseButton.alpha = 1.0
+        videoController.controlsContainer.alpha = videoController.isPlaying ? 0.5 : 1.0
     }
 
     /// The 80pt play button centered on the card. Also called when the split controls hand
@@ -107,6 +138,7 @@ extension MonthReviewViewController {
                     layer.frame = topCard.bounds
                     topCard.embedVideoLayer(layer)
                 }
+                guard !self.videoController.isHiddenByUser else { return }
                 UIView.animate(withDuration: 0.3) {
                     self.videoController.playPauseButton.alpha = 1.0
                     self.showSplitControlsWithPlayButton()

@@ -8,6 +8,13 @@
 import Photos
 import UIKit
 
+// MARK: - Strings
+
+private enum Strings {
+    static let internetEnabled = NSLocalizedString(
+        "monthReview.internetEnabled", comment: "Short confirmation after turning on internet access from the deck")
+}
+
 extension MonthReviewViewController {
 
     // MARK: - Year Session Title
@@ -40,7 +47,7 @@ extension MonthReviewViewController {
             self?.enableInternetAndReload(reloadPhotos: true)
         }
 
-        sheet.onContinueOffline = { [weak self] in
+        sheet.onDismiss = { [weak self] in
             self?.isShowingICloudWarning = false
         }
 
@@ -61,10 +68,9 @@ extension MonthReviewViewController {
             self?.enableInternetAndReload()
         }
 
-        sheet.onSkipThisOne = { [weak self] in
-            guard let self = self else { return }
-            self.isShowingICloudWarning = false
-            self.markCurrentAsKeptAndAdvance()
+        // Continue only closes the sheet: the item stays on top for the user to swipe.
+        sheet.onDismiss = { [weak self] in
+            self?.isShowingICloudWarning = false
         }
 
         present(sheet, animated: true)
@@ -78,16 +84,15 @@ extension MonthReviewViewController {
 
         let currentAsset = currentIndex < reviewAssets.count ? reviewAssets[currentIndex].asset : nil
         let mediaType: MediaType = currentAsset?.mediaType == .video ? .video : .photo
-        let sheet = iCloudWarningSheet(type: .perCard(mediaType))
+        let sheet = iCloudWarningSheet(type: .lowQuality(mediaType))
 
         sheet.onEnableInternet = { [weak self] in
             self?.enableInternetAndReload()
         }
 
-        sheet.onSkipThisOne = { [weak self] in
-            guard let self = self else { return }
-            self.isShowingICloudWarning = false
-            self.markCurrentAsKeptAndAdvance()
+        // Continue only closes the sheet: the item stays on top for the user to swipe.
+        sheet.onDismiss = { [weak self] in
+            self?.isShowingICloudWarning = false
         }
 
         present(sheet, animated: true)
@@ -107,22 +112,9 @@ extension MonthReviewViewController {
         }
     }
 
-    private func markCurrentAsKeptAndAdvance() {
-        if currentIndex < reviewAssets.count {
-            let asset = reviewAssets[currentIndex].asset
-            KeptAssetsStore.shared.addAssetId(asset.localIdentifier)
-            keptCount += 1
-            statsStore.recordReview(for: mediaType)
-            saveProgress()
-        }
-        currentIndex += 1
-        advanceToFirstUnprocessedIndex()
-        refreshStack()
-    }
-
     func showInternetEnabledConfirmation() {
         let alert = UIAlertController(
-            title: nil, message: "Internet access enabled. iCloud photos will download.", preferredStyle: .alert)
+            title: nil, message: Strings.internetEnabled, preferredStyle: .alert)
         present(alert, animated: true)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
             alert.dismiss(animated: true)
@@ -156,6 +148,7 @@ extension MonthReviewViewController {
 
     @objc func handleUndo() {
         guard let action = historyManager.undoLastAction() else { return }
+        AppLog.breadcrumb(.undo, "undo \(action.actionType)")
         haptics.success()
 
         let identifier = action.assetLocalIdentifier
@@ -165,6 +158,7 @@ extension MonthReviewViewController {
         case .delete:
             deleteBinStore.removeAssetId(identifier)
             statsStore.undoDeletion(for: mediaType, bytes: action.assetSize)
+            sessionBinIds.remove(identifier)
             sessionIncrementCount = max(0, sessionIncrementCount - 1)
             updateGlobalBinButtonIncrement()
         case .keep:
@@ -316,37 +310,14 @@ extension MonthReviewViewController {
         updateBinSpacerWidth(animated: true)
     }
 
+    /// Back from a child (the bin): "+N" is how many of this session's deletes are still in the bin.
+    /// Earlier sessions' deletes of the same month never count.
     func refreshSessionIncrementCountFromMonthBin() {
-        let binIds = DeleteBinStore.shared.loadAssetIds()
-        guard !binIds.isEmpty else {
-            sessionIncrementCount = 0
-            configureGlobalBinButton()
-            updateBinSpacerWidth(animated: false)
-            return
-        }
-
-        if !reviewAssets.isEmpty {
-            let binSet = Set(binIds)
-            let count = reviewAssets.reduce(0) { $0 + (binSet.contains($1.localIdentifier) ? 1 : 0) }
-            sessionIncrementCount = count
-            configureGlobalBinButton()
-            updateBinSpacerWidth(animated: false)
-            return
-        }
-
-        Task { [weak self] in
-            guard let self = self else { return }
-            let count = await self.photoLibraryService.countBinAssets(
-                withLocalIdentifiers: binIds,
-                inMonthKey: self.monthKey
-            )
-            await MainActor.run { [weak self] in
-                guard let self = self else { return }
-                self.sessionIncrementCount = count
-                self.configureGlobalBinButton()
-                self.updateBinSpacerWidth(animated: false)
-            }
-        }
+        let deleteBin = DeleteBinStore.shared
+        sessionIncrementCount = ReviewProgressMath.sessionBinIncrement(
+            sessionIds: sessionBinIds, isInBin: { deleteBin.hasAssetId($0) })
+        configureGlobalBinButton()
+        updateBinSpacerWidth(animated: false)
     }
 
     func refreshHistoryBadgeFromManager() {

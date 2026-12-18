@@ -21,13 +21,6 @@ private enum Strings {
     static let mediaOptionPhotos  = NSLocalizedString("luckyPicker.photos", comment: "Photos media option")
     static let mediaOptionVideos  = NSLocalizedString("luckyPicker.videos", comment: "Videos media option")
     static let filterAll          = NSLocalizedString("luckyPicker.filterAll", comment: "All filter option")
-    static let screenshots        = NSLocalizedString("luckyPicker.screenshots", comment: "Screenshots filter option")
-    static let largePhotos        = NSLocalizedString("luckyPicker.largePhotos", comment: "Large photos filter option")
-    static let largeVideos        = NSLocalizedString("luckyPicker.largeVideos", comment: "Large videos filter option")
-    static let eyesClosed         = NSLocalizedString("luckyPicker.eyesClosed", comment: "Eyes closed filter option")
-    static let screenRecordings   = NSLocalizedString("luckyPicker.screenRecordings", comment: "Screen recordings filter option")
-    static let slowMotion         = NSLocalizedString("luckyPicker.slowMotion", comment: "Slow motion filter option")
-    static let timeLapse          = NSLocalizedString("luckyPicker.timeLapse", comment: "Time-lapse filter option")
     static let columnHint         = NSLocalizedString("luckyPicker.columnHint", comment: "VoiceOver hint for a wheel column")
     static func goToButton(media: String, monthTitle: String) -> String {
         String(format: NSLocalizedString("luckyPicker.goToButton", comment: "Go to button, e.g. 'Go to Photos · January 2025'"), media, monthTitle)
@@ -157,11 +150,19 @@ final class LuckyPickerSheetViewController: UIViewController {
         // "dice" needs SF Symbols 4; iOS 15 falls back to the die
         let dice = UIImage(systemName: "dice", withConfiguration: symbolConfig)
             ?? UIImage(systemName: "die.face.5", withConfiguration: symbolConfig)
+        // Gray with an ink title (board C4b): the glass is gray on iOS 26; before it the fill is
+        // the color itself, and the card color would be white
+        let background: UIColor
+        if #available(iOS 26.0, *) {
+            background = .cardBackground
+        } else {
+            background = .tertiarySystemFill
+        }
         button.configure(
             title: Strings.shuffleAgain,
             image: dice,
             style: .regular,
-            backgroundColor: .cardBackground,
+            backgroundColor: background,
             foregroundColor: .label,
             fontSize: 16,
             fontWeight: .semibold,
@@ -317,19 +318,24 @@ final class LuckyPickerSheetViewController: UIViewController {
     private lazy var wheelPanGesture = UIPanGestureRecognizer(target: self, action: #selector(handleWheelPan(_:)))
     private lazy var wheelTapGesture = UITapGestureRecognizer(target: self, action: #selector(handleWheelTap(_:)))
 
+    /// A filter's name as the month hub's card shows it (one name per filter, e.g. "Largest First")
+    private static func filterTitle(_ context: FilterContext, _ mediaType: PHAssetMediaType) -> String {
+        MonthFilterStatusStore.FilterType(filterContext: context).cardTitle(mediaType: mediaType)
+    }
+
     private let photoFilters: [FilterOption] = [
         FilterOption(title: Strings.filterAll, context: .none, systemImageName: "square.grid.2x2"),
-        FilterOption(title: Strings.screenshots, context: .screenshots, systemImageName: "camera.viewfinder"),
-        FilterOption(title: Strings.largePhotos, context: .largeFiles, systemImageName: "arrow.up.arrow.down"),
-        FilterOption(title: Strings.eyesClosed, context: .eyesClosed, systemImageName: "eye.slash")
+        FilterOption(title: LuckyPickerSheetViewController.filterTitle(.screenshots, .image), context: .screenshots, systemImageName: "camera.viewfinder"),
+        FilterOption(title: LuckyPickerSheetViewController.filterTitle(.largeFiles, .image), context: .largeFiles, systemImageName: "arrow.up.arrow.down"),
+        FilterOption(title: LuckyPickerSheetViewController.filterTitle(.eyesClosed, .image), context: .eyesClosed, systemImageName: "eye.slash")
     ]
 
     private let videoFilters: [FilterOption] = [
         FilterOption(title: Strings.filterAll, context: .none, systemImageName: "square.grid.2x2"),
-        FilterOption(title: Strings.screenRecordings, context: .screenRecordings, systemImageName: "record.circle"),
-        FilterOption(title: Strings.slowMotion, context: .slowMotion, systemImageName: "slowmo"),
-        FilterOption(title: Strings.timeLapse, context: .timeLapse, systemImageName: "timelapse"),
-        FilterOption(title: Strings.largeVideos, context: .largeFiles, systemImageName: "arrow.up.arrow.down")
+        FilterOption(title: LuckyPickerSheetViewController.filterTitle(.screenRecordings, .video), context: .screenRecordings, systemImageName: "record.circle"),
+        FilterOption(title: LuckyPickerSheetViewController.filterTitle(.slowMotion, .video), context: .slowMotion, systemImageName: "slowmo"),
+        FilterOption(title: LuckyPickerSheetViewController.filterTitle(.timeLapse, .video), context: .timeLapse, systemImageName: "timelapse"),
+        FilterOption(title: LuckyPickerSheetViewController.filterTitle(.largeFiles, .video), context: .largeFiles, systemImageName: "arrow.up.arrow.down")
     ]
 
     // MARK: - Lifecycle
@@ -748,8 +754,8 @@ final class LuckyPickerSheetViewController: UIViewController {
             guard !Task.isCancelled else { return }
             await MainActor.run {
                 guard let self else { return }
-                self.photoMonths = loadedPhotos.map { MonthOption(key: $0.key, title: $0.title, totalCount: $0.totalCount) }
-                self.videoMonths = loadedVideos.map { MonthOption(key: $0.key, title: $0.title, totalCount: $0.totalCount) }
+                self.photoMonths = Self.monthOptions(from: loadedPhotos)
+                self.videoMonths = Self.monthOptions(from: loadedVideos)
                 self.didLoadBuckets()
             }
 
@@ -789,6 +795,38 @@ final class LuckyPickerSheetViewController: UIViewController {
             showSelection()
             updateButtonsForRest()
         }
+    }
+
+    /// The wheel's months as the months list shows them: a year under the sparse-year threshold is
+    /// one option under its `year-YYYY` session key (titled with the year, its months' counts
+    /// summed), placed where its newest month was; other years keep their months.
+    static func monthOptions(from buckets: [PhotoLibraryService.MonthBucket]) -> [MonthOption] {
+        func year(of key: String) -> String { key.components(separatedBy: "-").first ?? "" }
+        var yearTotals: [String: Int] = [:]
+        buckets.forEach { yearTotals[year(of: $0.key), default: 0] += $0.totalCount }
+
+        var options: [MonthOption] = []
+        var addedYears: Set<String> = []
+        for bucket in buckets {
+            let bucketYear = year(of: bucket.key)
+            let yearTotal = yearTotals[bucketYear] ?? 0
+            if bucketYear.count == 4, YearSection.isSparse(totalCount: yearTotal) {
+                guard addedYears.insert(bucketYear).inserted else { continue }
+                options.append(MonthOption(
+                    key: DateFormatterManager.yearKey(for: bucketYear), title: bucketYear, totalCount: yearTotal))
+            } else {
+                options.append(MonthOption(key: bucket.key, title: bucket.title, totalCount: bucket.totalCount))
+            }
+        }
+        return options
+    }
+
+    /// A subtype's count in a month, or summed over a sparse year's months.
+    private func subtypeCount(_ context: FilterContext, in monthKey: String) -> Int {
+        guard let counts = subtypeCounts[context] else { return 0 }
+        guard let year = DateFormatterManager.year(fromYearKey: monthKey) else { return counts[monthKey] ?? 0 }
+        let prefix = "\(year)-"
+        return counts.reduce(0) { $1.key.hasPrefix(prefix) ? $0 + $1.value : $0 }
     }
 
     private func cacheAvailableMonths() {
@@ -875,7 +913,7 @@ final class LuckyPickerSheetViewController: UIViewController {
         var subtypeLeft = 0
         switch filter.context {
         case .screenshots, .screenRecordings, .slowMotion, .timeLapse:
-            let count = subtypeCounts[filter.context]?[month.key] ?? 0
+            let count = subtypeCount(filter.context, in: month.key)
             let filterKey = "\(month.key)_\(type.rawValue)"
             subtypeLeft = count - reviewProgressStore.getProgress(forMonthKey: filterKey, mediaType: media.mediaType).reviewedCount
         case .none, .largeFiles, .eyesClosed:
@@ -921,10 +959,13 @@ final class LuckyPickerSheetViewController: UIViewController {
         }
 
         let filters = pickableFilters()
-        let filterFits = filters.contains { $0.filter.context == selectedFilter.context }
-        if requested.contains(.filter) || !filterFits {
+        let fittingFilter = filters.first { $0.filter.context == selectedFilter.context }?.filter
+        if requested.contains(.filter) || fittingFilter == nil {
             selectedFilter = weightedRandom(filters.map { ($0.filter, $0.weight) })
                 ?? self.filters(for: selectedMedia)[0]
+        } else if let fittingFilter {
+            // The kept filter takes the current media's option, so "Large photos" reads "Large videos"
+            selectedFilter = fittingFilter
         }
 
         let after = currentPicks
@@ -988,6 +1029,8 @@ final class LuckyPickerSheetViewController: UIViewController {
 
     private func formatMonthTitle(from key: String?) -> String {
         guard let key = key else { return Strings.noMonth }
+        // A sparse year's session reads as the year
+        if let year = DateFormatterManager.year(fromYearKey: key) { return year }
         return DateFormatterManager.shared.shortMonth(fromMonthKey: key)
     }
 
@@ -1050,7 +1093,8 @@ final class LuckyPickerSheetViewController: UIViewController {
     /// The values each column turns through: media, unfinished months, and the filters that can
     /// come up in the month (so the strip doesn't flash one that can't be picked).
     private func wheelPools() -> [[String]] {
-        let mediaPool = MediaOption.allCases.map(\.title)
+        var mediaPool = pickableMedia.map(\.title)
+        if mediaPool.isEmpty { mediaPool = [selectedMedia.title] }
         var monthPool = availableMonths(for: selectedMedia).map(\.title)
         if monthPool.count < 2 {
             monthPool = (availableMonths(for: .photos) + availableMonths(for: .videos)).map(\.title)
@@ -1261,7 +1305,25 @@ extension LuckyPickerSheetViewController: UIGestureRecognizerDelegate {
     /// A tap or a swipe rolls the column under it.
     private func rollFromUser(_ column: Column) {
         guard acceptsWheelInput else { return }
+        // One media type left: nothing to roll to, so the column only answers with a haptic
+        if column == .media, pickableMedia.count < 2 {
+            HapticFeedbackManager.shared.selection()
+            return
+        }
         spin([column])
+    }
+
+    /// The media types with an unfinished month, in column order.
+    private var pickableMedia: [MediaOption] {
+        Self.pickableMedia(
+            photosLeft: !availableMonths(for: .photos).isEmpty,
+            videosLeft: !availableMonths(for: .videos).isEmpty)
+    }
+
+    /// The media column's values: a type with no unfinished month (no videos at all, or every
+    /// month done) is left out.
+    static func pickableMedia(photosLeft: Bool, videosLeft: Bool) -> [MediaOption] {
+        MediaOption.allCases.filter { $0 == .photos ? photosLeft : videosLeft }
     }
 
     @objc fileprivate func handleWheelPan(_ gesture: UIPanGestureRecognizer) {

@@ -29,7 +29,7 @@ private enum Strings {
     static let generalStorageInfoOnly = NSLocalizedString("storageAnalysis.generalStorageInfoOnly", comment: "General storage info footer")
     static let iCloudActiveInfo = NSLocalizedString("storageAnalysis.iCloudActiveInfo", comment: "Info shown when iCloud Photos is enabled")
     static func iCloudBannerText(count: Int, size: String, percentage: Int) -> String {
-        String(format: NSLocalizedString("storageAnalysis.iCloudBannerText", comment: "iCloud banner, e.g. 'iCloud Photo Library detected. 500 items (2.3 GB, 45%%) are stored only in iCloud.'"), count, size, percentage)
+        String.localizedStringWithFormat(NSLocalizedString("storageAnalysis.iCloudBannerText", comment: "iCloud banner, e.g. 'iCloud Photo Library detected. 500 items (2.3 GB, 45%%) are stored only in iCloud.'"), count, size, percentage)
     }
     static func lastAnalyzed(date: String) -> String {
         String(format: NSLocalizedString("storageAnalysis.lastAnalyzed", comment: "Last analyzed date"), date)
@@ -38,7 +38,13 @@ private enum Strings {
         String(format: NSLocalizedString("storageAnalysis.lastAnalyzedStale", comment: "Stale analysis date with refresh hint"), date)
     }
     static func mediaCountSubtitle(photosCount: Int, videosCount: Int) -> String {
-        String(format: NSLocalizedString("storageAnalysis.mediaCountSubtitle", comment: "Media count, e.g. '500 photos, 30 videos'"), photosCount, videosCount)
+        let photos = String.localizedStringWithFormat(
+            NSLocalizedString("storageAnalysis.photoCount", comment: "Photo count, e.g. '500 photos'"), photosCount)
+        let videos = String.localizedStringWithFormat(
+            NSLocalizedString("storageAnalysis.videoCount", comment: "Video count, e.g. '30 videos'"), videosCount)
+        return String(format: NSLocalizedString(
+            "storageAnalysis.mediaCountSubtitle", comment: "Photo count, then video count, e.g. '500 photos · 30 videos'"),
+            photos, videos)
     }
 }
 
@@ -324,7 +330,7 @@ final class StorageAnalysisView: UIView {
 
         func setDebugProgress(phase: String, progress: Int) {
             circularProgress.setProgress(CGFloat(progress) / 100.0)
-            loadingLabel.text = "\(phase.capitalized)... \(progress)%"
+            loadingLabel.text = CommonStrings.scanProgress(phase: phase, progress: progress)
         }
     #endif
 
@@ -484,7 +490,7 @@ final class StorageAnalysisView: UIView {
             let savedItem = createLegendItem(
                 color: .storageSavedLabel,
                 title: Strings.saved,
-                value: spaceSaved.formattedBytes(allowedUnits: [.useGB, .useMB])
+                value: spaceSaved.formattedBytes()
             )
             items.append(savedItem)
         }
@@ -723,7 +729,7 @@ final class StorageAnalysisView: UIView {
                 let savedItem = createLegendItem(
                     color: .storageSavedLabel,
                     title: Strings.saved,
-                    value: spaceSaved.formattedBytes(allowedUnits: [.useGB, .useMB])
+                    value: spaceSaved.formattedBytes()
                 )
                 items.append(savedItem)
             }
@@ -780,7 +786,7 @@ final class StorageAnalysisView: UIView {
             let savedItem = createLegendItem(
                 color: .storageSavedLabel,
                 title: Strings.saved,
-                value: spaceSaved.formattedBytes(allowedUnits: [.useGB, .useMB])
+                value: spaceSaved.formattedBytes()
             )
             items.append(savedItem)
         }
@@ -995,7 +1001,7 @@ final class StorageAnalysisView: UIView {
             guard let self = self else { return }
 
             self.circularProgress.setProgress(CGFloat(progress) / 100.0)
-            self.loadingLabel.text = "\(phase.capitalized)... \(progress)%"
+            self.loadingLabel.text = CommonStrings.scanProgress(phase: phase, progress: progress)
         }
     }
 }

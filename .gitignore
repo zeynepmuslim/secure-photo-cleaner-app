@@ -71,3 +71,6 @@ TestSnapshots/
 
 # The testing plan is a working document for the manager session, kept local.
 Docs/Testing-Plan.md
+
+# App Store screenshot captures (local only)
+AppStoreScreenshots/

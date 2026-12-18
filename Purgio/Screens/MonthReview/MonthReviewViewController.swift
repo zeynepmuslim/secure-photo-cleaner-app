@@ -307,6 +307,28 @@ final class MonthReviewViewController: UIViewController {
 
             haptics.prepareAll()
 
+            #if DEBUG
+            let moves: [SwipeDirection] = ScreenshotMode.autoSwipes.map { $0 == "l" ? .left : ($0 == "r" ? .right : .up) }
+            if !moves.isEmpty {
+                SettingsStore.shared.hasShownStoreTutorial = true
+                for (i, move) in moves.enumerated() {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 6 + Double(i) * 1.5) { [weak self] in
+                        self?.completeSwipe(direction: move)
+                    }
+                }
+                if ScreenshotMode.route == "history" {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 6 + Double(moves.count) * 1.5 + 1.5) { [weak self] in
+                        self?.showUndoHistory()
+                    }
+                }
+            }
+            if ScreenshotMode.swipeOffset != 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + ScreenshotMode.poseDelay) { [weak self] in
+                    self?.applyScreenshotPose(ScreenshotMode.swipeOffset)
+                }
+            }
+            #endif
+
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
 

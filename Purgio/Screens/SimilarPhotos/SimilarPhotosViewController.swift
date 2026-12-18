@@ -504,6 +504,13 @@ class SimilarPhotosViewController: UIViewController {
             setStates[index] = states
         }
 
+        #if DEBUG
+        if ScreenshotMode.isActive, let first = groups.first {
+            // One stored photo in the first set: the third one the card shows (best first)
+            let others = first.assets.filter { $0.localIdentifier != first.bestAsset?.localIdentifier }
+            if let last = others.last { setStates[0]?[last.localIdentifier] = .store }
+        }
+        #endif
         showList()
         loadSizes()
 

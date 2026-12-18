@@ -212,6 +212,8 @@ final class UndoHistoryViewController: UIViewController {
     /// The bottom blur's top edge: a band over the bottom edge, or from above the toolbar.
     private var bottomBlurBandTopConstraint: NSLayoutConstraint?
     private var bottomBlurToolbarTopConstraint: NSLayoutConstraint?
+    /// The select-mode toolbar's bottom: `toolbarBottomOffset` above the safe area's bottom.
+    private var selectionToolbarBottomConstraint: NSLayoutConstraint?
 
     private let selectionToolbar: UIStackView = {
         let stack = UIStackView()
@@ -284,6 +286,7 @@ final class UndoHistoryViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        updateSelectionToolbarBottom()
         updateListInsets()
         // A top content inset set before the first layout doesn't move the content down by itself.
         if !didApplyInitialOffset, tableView.bounds.height > 0 {
@@ -374,6 +377,9 @@ final class UndoHistoryViewController: UIViewController {
 
         let padding = GeneralConstants.EdgePadding.medium
         let safeArea = view.safeAreaLayoutGuide
+        let toolbarBottom = selectionToolbar.bottomAnchor.constraint(
+            equalTo: safeArea.bottomAnchor, constant: -toolbarBottomOffset)
+        selectionToolbarBottomConstraint = toolbarBottom
         NSLayoutConstraint.activate([
             headerView.topAnchor.constraint(equalTo: safeArea.topAnchor),
             headerView.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor, constant: padding),
@@ -408,7 +414,7 @@ final class UndoHistoryViewController: UIViewController {
 
             selectionToolbar.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor, constant: padding),
             selectionToolbar.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor, constant: -padding),
-            selectionToolbar.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor),
+            toolbarBottom,
             selectionToolbar.heightAnchor.constraint(equalToConstant: Layout.toolbarHeight)
         ])
 
@@ -434,10 +440,22 @@ final class UndoHistoryViewController: UIViewController {
 
     /// The first row rests `headerToList` under the header. The last row rests at the safe area's
     /// bottom (`EdgePadding.medium` above the edge on a home-button phone), or 12pt above the
-    /// toolbar in select mode.
+    /// toolbar in select mode (which sits `toolbarBottomOffset` above the safe area's bottom).
     private var listBottomInset: CGFloat {
-        if isEditMode { return Layout.toolbarHeight + Layout.toolbarClearance }
-        return view.safeAreaInsets.bottom == 0 ? GeneralConstants.EdgePadding.medium : 0
+        if isEditMode { return Layout.toolbarHeight + Layout.toolbarClearance + toolbarBottomOffset }
+        return toolbarBottomOffset
+    }
+
+    /// How far the bottom content sits above the safe area's bottom: `EdgePadding.medium` on a
+    /// home-button phone (no bottom inset), none where the home indicator already leaves room.
+    private var toolbarBottomOffset: CGFloat {
+        view.safeAreaInsets.bottom == 0 ? GeneralConstants.EdgePadding.medium : 0
+    }
+
+    private func updateSelectionToolbarBottom() {
+        let constant = -toolbarBottomOffset
+        guard let constraint = selectionToolbarBottomConstraint, constraint.constant != constant else { return }
+        constraint.constant = constant
     }
 
     /// iOS 26: the header lies over the table, so its height is part of the top inset.

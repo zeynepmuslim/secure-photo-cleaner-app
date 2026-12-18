@@ -235,7 +235,14 @@ final class DashboardCardManager {
     }
 
     func generateResumeCard() -> DashboardCardContent? {
-        guard let inProgress = getInProgressMonths().randomElement() else {
+        let months = getInProgressMonths()
+        #if DEBUG
+        let screenshotPick = ScreenshotMode.isActive
+            ? months.first { $0.monthKey == ScreenshotMode.heroMonthKey && $0.mediaType == .image } : nil
+        #else
+        let screenshotPick: InProgressMonthInfo? = nil
+        #endif
+        guard let inProgress = screenshotPick ?? months.randomElement() else {
             return nil
         }
 
@@ -253,7 +260,14 @@ final class DashboardCardManager {
 
         let resumeCard = hasInProgress ? generateResumeCard() : nil
         var generator = SystemRandomNumberGenerator()
-        let kind = Self.pickCardKind(hasResume: resumeCard != nil, hasActivity: hasActivity, using: &generator)
+        #if DEBUG
+        let forcesResume = ScreenshotMode.isActive && resumeCard != nil
+        #else
+        let forcesResume = false
+        #endif
+        let kind = forcesResume
+            ? .resume
+            : Self.pickCardKind(hasResume: resumeCard != nil, hasActivity: hasActivity, using: &generator)
 
         let content: DashboardCardContent
         switch kind {

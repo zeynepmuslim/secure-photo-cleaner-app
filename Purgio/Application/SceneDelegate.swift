@@ -72,6 +72,13 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = tabBarController
         window.makeKeyAndVisible()
         self.window = window
+        #if DEBUG
+        if ScreenshotMode.isActive {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                ScreenshotMode.runRoute(in: tabBarController)
+            }
+        }
+        #endif
 
         if !UITestingLaunchMode.skipsSplash {
             showLaunchSplash(in: windowScene)

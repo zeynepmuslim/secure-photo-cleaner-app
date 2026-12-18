@@ -24,6 +24,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
         // Before any store loads: a `-uiTesting` launch starts from a clean slate.
         UITestingLaunchMode.prepareIfNeeded()
+        #if DEBUG
+        ScreenshotMode.prepareIfNeeded()
+        #endif
 
         ThemeManager.configureNavigationBarAppearance()
 

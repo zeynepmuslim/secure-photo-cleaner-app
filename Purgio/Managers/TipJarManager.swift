@@ -7,6 +7,7 @@
 
 import Foundation
 import StoreKit
+import UIKit
 
 // MARK: - Strings
 
@@ -58,28 +59,45 @@ final class TipJarManager: ObservableObject {
         do {
             let storeProducts = try await Product.products(for: productIDs)
             products = storeProducts.sorted { $0.price < $1.price }
+            if storeProducts.count != productIDs.count {
+                AppLog.error(.tipJar, "loaded \(storeProducts.count) of \(productIDs.count) products")
+            }
         } catch {
+            AppLog.error(.tipJar, "products failed: \(Self.describe(error))")
             products = []
         }
     }
 
-    func purchase(_ product: Product) async {
+    /// Buys `product`. `scene` is the window scene the payment sheet confirms in: StoreKit asks UIKit apps
+    /// for it from iOS 18.2 on, and guesses one without it.
+    func purchase(_ product: Product, confirmIn scene: UIScene?) async {
         purchaseState = .purchasing
+        AppLog.breadcrumb(.tipJar, "purchase started")
         do {
-            let result = try await product.purchase()
+            let result: Product.PurchaseResult
+            if #available(iOS 18.2, *), let scene {
+                result = try await product.purchase(confirmIn: scene)
+            } else {
+                result = try await product.purchase()
+            }
             switch result {
             case .success(let verification):
                 let transaction = try checkVerified(verification)
                 await transaction.finish()
+                AppLog.breadcrumb(.tipJar, "purchase succeeded")
                 purchaseState = .success
             case .userCancelled:
+                AppLog.breadcrumb(.tipJar, "purchase cancelled")
                 purchaseState = .idle
             case .pending:
+                AppLog.breadcrumb(.tipJar, "purchase pending")
                 purchaseState = .idle
             @unknown default:
+                AppLog.breadcrumb(.tipJar, "purchase ended with an unknown result")
                 purchaseState = .idle
             }
         } catch {
+            AppLog.error(.tipJar, "purchase failed: \(Self.describe(error))")
             purchaseState = .failed(error.localizedDescription)
         }
     }
@@ -101,8 +119,11 @@ final class TipJarManager: ObservableObject {
         do {
             let transaction = try checkVerified(result)
 
-            if let revocationDate = transaction.revocationDate {
-                print("[TipJar] Transaction refunded — productID: \(transaction.productID), date: \(revocationDate), reason: \(String(describing: transaction.revocationReason))")
+            if transaction.revocationDate != nil {
+                AppLog.breadcrumb(.tipJar, "background transaction refunded (reason \(transaction.revocationReason?.rawValue ?? -1))")
+                #if DEBUG
+                print("[TipJar] Transaction refunded — productID: \(transaction.productID), date: \(String(describing: transaction.revocationDate))")
+                #endif
                 // NotificationCenter.default.post(
                 //     name: .tipJarTransactionRefunded,
                 //     object: nil,
@@ -112,7 +133,10 @@ final class TipJarManager: ObservableObject {
                 //     ]
                 // )
             } else {
+                AppLog.breadcrumb(.tipJar, "background transaction completed")
+                #if DEBUG
                 print("[TipJar] Background transaction update — productID: \(transaction.productID)")
+                #endif
                 // NotificationCenter.default.post(
                 //     name: .tipJarTransactionCompleted,
                 //     object: nil,
@@ -122,8 +146,37 @@ final class TipJarManager: ObservableObject {
 
             await transaction.finish()
         } catch {
-            print("[TipJar] Failed to verify background transaction update: \(error.localizedDescription)")
+            AppLog.error(.tipJar, "background transaction failed: \(Self.describe(error))")
         }
+    }
+
+    /// The error's kind and codes, never its text: a StoreKit error's case, its domain and code, and the
+    /// underlying error's, enough to tell a sandbox account, network or agreement problem apart.
+    private static func describe(_ error: Error) -> String {
+        var parts: [String] = []
+        if let storeKitError = error as? StoreKitError {
+            switch storeKitError {
+            case .unknown: parts.append("StoreKitError.unknown")
+            case .userCancelled: parts.append("StoreKitError.userCancelled")
+            case .networkError(let urlError): parts.append("StoreKitError.networkError(URLError \(urlError.code.rawValue))")
+            case .systemError(let underlying):
+                let nsError = underlying as NSError
+                parts.append("StoreKitError.systemError(\(nsError.domain) \(nsError.code))")
+            case .notAvailableInStorefront: parts.append("StoreKitError.notAvailableInStorefront")
+            case .notEntitled: parts.append("StoreKitError.notEntitled")
+            default: parts.append("StoreKitError.other")
+            }
+        } else if let purchaseError = error as? Product.PurchaseError {
+            parts.append("PurchaseError.\(purchaseError)")
+        } else if let storeError = error as? StoreError {
+            parts.append("StoreError.\(storeError)")
+        }
+        let nsError = error as NSError
+        parts.append("\(nsError.domain) \(nsError.code)")
+        if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? NSError {
+            parts.append("underlying \(underlying.domain) \(underlying.code)")
+        }
+        return parts.joined(separator: ", ")
     }
 
     private func checkVerified<T>(_ result: VerificationResult<T>) throws -> T {

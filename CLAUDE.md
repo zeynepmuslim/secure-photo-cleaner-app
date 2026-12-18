@@ -249,6 +249,7 @@ These rules come from Photolift's verified Duo work, adapted to Purgio's iOS 15 
 | `#available(iOS 16.0, *)` | `UISheetPresentationController.Detent.custom` (Home ×3, StorageAnalysisBottomSheet, YearDetailSheet, MonthsList, iCloudWarningSheet) |
 | `#available(iOS 16.2, *)` | Live Activities: only in `StorageAnalysisManager+LiveActivity.swift`. The activity is stored as `Any?` so the class compiles for iOS 15 |
 | `#available(iOS 17.0, *)` | `registerForTraitChanges` (DeleteBin, UndoHistory, GradientView); `@available(iOS 17.0, *)` on `#Preview`s; `VNGenerateImageFeaturePrintRequestRevision2` (`PhotoSimilarityService` pins it, revision 1 before iOS 17) |
+| `#available(iOS 18.2, *)` | `Product.purchase(confirmIn:)`: `TipJarManager.purchase(_:confirmIn:)` hands StoreKit the tip jar's window scene; `purchase()` before it |
 | `#available(iOS 26.0, *)` | Liquid Glass: `.prominentGlass()` / `.glass()` button configurations, `UIGlassEffect` (VideoPlayerController's split capsules), clear sheet backgrounds, MonthsList's top gradient, the bin button's `contentLayoutGuide`, card corners (`cornerConfiguration`, `effectiveRadius(corner:)`), Settings panes' `topEdgeEffect.style` |
 | `#available(iOS 27.1, *)` | iPhone Duo APIs: `reservedRegions` (`FoldRegion`), `visibilityPriority` (see **iPhone Duo**) |
 

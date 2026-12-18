@@ -16,7 +16,7 @@ import os
 enum AppLog {
 
     enum Category: String {
-        case app, navigation, review, video, deleteBin, undo, similar, storage
+        case app, navigation, review, video, deleteBin, undo, similar, storage, tipJar
     }
 
     private static let subsystem = Bundle.main.bundleIdentifier ?? "com.zeynepmuslim.purgio"

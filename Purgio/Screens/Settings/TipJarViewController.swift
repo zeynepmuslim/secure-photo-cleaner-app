@@ -1116,8 +1116,9 @@ final class TipJarViewController: UIViewController {
     private func ctaButtonTapped() {
         guard let product = selectedTier?.product else { return }
         HapticFeedbackManager.shared.impact(intensity: .medium)
+        let scene = view.window?.windowScene
         Task { @MainActor in
-            await manager.purchase(product)
+            await manager.purchase(product, confirmIn: scene)
         }
     }
 

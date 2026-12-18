@@ -218,6 +218,7 @@ final class MonthFilterCardsViewController: UIViewController {
     private var duoEdges: [DuoEdgeConstraints] = []
     private var binCountTask: Task<Void, Never>?
     private var preloadedYearAssets: [PHAsset]?
+    private var subtypeCountTask: Task<Void, Never>?
     private var yearSection: YearSection?
     /// Shown as MonthsList's detail pane on the iPhone Duo inner display: one column with a
     /// header and a bottom row (Continue + the global bin's slot), never split at the fold.
@@ -250,6 +251,10 @@ final class MonthFilterCardsViewController: UIViewController {
         view.backgroundColor = .mainBackground
         // The selected Photos/Videos tab already names the media type; keep the title short
         title = monthTitle
+        // The filter screens title themselves with the filter alone; their back button names
+        // the month, short ("Kasım"), or the year, so the bar keeps room for both
+        navigationItem.backButtonTitle =
+            DateFormatterManager.shared.monthName(fromMonthKey: monthKey) ?? monthTitle
         navigationController?.navigationBar.prefersLargeTitles = false
         navigationItem.largeTitleDisplayMode = .never
 
@@ -318,9 +323,9 @@ final class MonthFilterCardsViewController: UIViewController {
                 binController?.setBinButtonPlacement(.standard)
             }
         }
-        if isMovingFromParent {
-            binCountTask?.cancel()
-        }
+        // viewWillAppear starts both again (configureGlobalBinButton, updateStats)
+        binCountTask?.cancel()
+        subtypeCountTask?.cancel()
     }
 
     private func setupUI() {
@@ -678,6 +683,7 @@ final class MonthFilterCardsViewController: UIViewController {
         // Before the early return below, so a year key still waiting for its preload shows "–"
         updateProgressOverview(progress)
         updateCardStatuses()
+        markEmptySubtypeFilters()
 
         if progress.originalTotalCount == 0 {
             // Year keys can't be parsed as dates, skip the fetch fallback and wait for preloadYearAssets() to complete
@@ -803,7 +809,17 @@ final class MonthFilterCardsViewController: UIViewController {
         Task {
             let assets = await photoLibraryService.fetchPhotos(forMonthKey: monthKey, mediaType: mediaType)
             let currentCount = assets.count
-            guard currentCount != storedTotal else { return }
+            let assetIds = assets.map(\.localIdentifier)
+            guard currentCount != storedTotal else {
+                // Same total, but an item may have replaced another: a complete month opens again
+                await MainActor.run {
+                    if ProcessedAssets.reopenIfReplaced(
+                        monthKey: self.monthKey, mediaType: self.mediaType, assetIds: assetIds) != nil {
+                        self.updateStats()
+                    }
+                }
+                return
+            }
 
             if currentCount > storedTotal {
                 // Content added. update total and reopen finished filters for review.
@@ -852,6 +868,59 @@ final class MonthFilterCardsViewController: UIViewController {
         for filter in FilterType.hubOrder(for: mediaType) {
             filter.applyStatus(to: card(for: filter), monthKey: monthKey, mediaType: mediaType)
         }
+    }
+
+    /// A subtype filter (Screenshots, Screen Recordings, Slow Motion, Time-lapse) with nothing of
+    /// its kind in this session is finished, the same flag a filter that returns nothing sets, so
+    /// its card reads "All caught up" instead of "Not started". Runs from `updateStats()`, after
+    /// the resyncs, so a growth's `clearAllFinishedFilters` is followed by a fresh check; it only
+    /// ever sets flags. A month counts through `subtypeMonthCounts` (cached, off main), a year its
+    /// preloaded assets (nothing before the preload).
+    private func markEmptySubtypeFilters() {
+        let status = photoLibraryService.authorizationStatus()
+        guard status == .authorized || status == .limited else { return }
+        let statusStore = MonthFilterStatusStore.shared
+        let candidates = FilterType.hubOrder(for: mediaType).filter {
+            $0.mediaSubtype != nil && !statusStore.isFilterFinished(monthKey: monthKey, filter: $0)
+        }
+        guard !candidates.isEmpty else { return }
+
+        if monthKey.hasPrefix("year-") {
+            guard let assets = preloadedYearAssets else { return }
+            var counts: [FilterType: Int] = [:]
+            for filter in candidates {
+                guard let subtype = filter.mediaSubtype else { continue }
+                counts[filter] = assets.reduce(0) { $0 + ($1.mediaSubtypes.contains(subtype) ? 1 : 0) }
+            }
+            applyEmptySubtypeCounts(counts)
+            return
+        }
+
+        subtypeCountTask?.cancel()
+        let monthKey = monthKey
+        let mediaType = mediaType
+        let service = photoLibraryService
+        subtypeCountTask = Task { [weak self] in
+            var counts: [FilterType: Int] = [:]
+            for filter in candidates {
+                guard let subtype = filter.mediaSubtype else { continue }
+                let byMonth = await service.subtypeMonthCounts(mediaType: mediaType, subtype: subtype)
+                counts[filter] = byMonth[monthKey] ?? 0
+            }
+            guard !Task.isCancelled else { return }
+            await MainActor.run { [weak self] in
+                self?.applyEmptySubtypeCounts(counts)
+            }
+        }
+    }
+
+    private func applyEmptySubtypeCounts(_ counts: [FilterType: Int]) {
+        let empty = FilterType.emptySubtypeFilters(counts: counts)
+        guard !empty.isEmpty else { return }
+        for filter in empty {
+            MonthFilterStatusStore.shared.markFilterFinished(monthKey: monthKey, filter: filter)
+        }
+        updateCardStatuses()
     }
 
     // MARK: - Year Info Button
@@ -959,6 +1028,10 @@ final class MonthFilterCardsViewController: UIViewController {
                 print("[MonthFilterCards] year assets preloaded: \(assets.count) assets for \(self.monthKey)")
                 #endif
                 self.resyncYearTotal(liveCount: assets.count)
+                // Same total, but an item may have replaced another: a complete year opens again
+                ProcessedAssets.reopenIfReplaced(
+                    monthKey: self.monthKey, mediaType: self.mediaType,
+                    assetIds: assets.map(\.localIdentifier))
                 self.updateStats()
             }
         }

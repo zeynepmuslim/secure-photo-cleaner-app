@@ -62,6 +62,29 @@ extension MonthFilterStatusStore.FilterType {
         }
     }
 
+    /// The PhotoKit subtype a subtype filter reviews; nil for the filters that scan or take everything
+    var mediaSubtype: PHAssetMediaSubtype? {
+        switch self {
+        case .screenshots: return .photoScreenshot
+        case .screenRecordings: return .videoScreenRecording
+        case .slowMotion: return .videoHighFrameRate
+        case .timeLapse: return .videoTimelapse
+        case .allContent, .similar, .largeFiles, .eyesClosed: return nil
+        }
+    }
+
+    /// The subtype filters with nothing of their kind in a session, from each filter's count:
+    /// those are finished ("All caught up"), as a filter that returns nothing is. A filter
+    /// without a count (unknown) or without a subtype is never in the result.
+    static func emptySubtypeFilters(
+        counts: [MonthFilterStatusStore.FilterType: Int]
+    ) -> [MonthFilterStatusStore.FilterType] {
+        counts.compactMap { filter, count in
+            filter.mediaSubtype != nil && count == 0 ? filter : nil
+        }
+        .sorted { $0.rawValue < $1.rawValue }
+    }
+
     func cardTitle(mediaType: PHAssetMediaType) -> String {
         switch self {
         case .allContent: return mediaType == .video ? Strings.allVideosTitle : Strings.allPhotosTitle

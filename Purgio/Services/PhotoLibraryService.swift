@@ -50,6 +50,9 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
         let key: String
         let title: String
         let totalCount: Int
+        /// The month's asset ids, gathered by the same enumeration (cached with the buckets), so the
+        /// months list can tell a complete month that gained an unreviewed item without fetching
+        var assetIds: [String] = []
     }
 
     private let cacheQueue = DispatchQueue(label: "com.purgio.monthBucketsCache")
@@ -184,7 +187,7 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
                 fetchOptions.predicate = NSPredicate(format: "mediaType == %d", mediaType.rawValue)
 
                 let assets = PHAsset.fetchAssets(with: fetchOptions)
-                var buckets: [String: (date: Date, count: Int)] = [:]
+                var buckets: [String: (date: Date, ids: [String])] = [:]
                 let calendar = Calendar.current
                 let dateManager = DateFormatterManager.shared
 
@@ -197,19 +200,20 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
                     let components = calendar.dateComponents([.year, .month], from: creationDate)
                     guard let bucketDate = calendar.date(from: components) else { return }
                     let key = dateManager.monthKey(from: bucketDate)
-                    if let existing = buckets[key] {
-                        buckets[key] = (existing.date, existing.count + 1)
+                    if buckets[key] != nil {
+                        buckets[key]?.ids.append(asset.localIdentifier)
                     } else {
-                        buckets[key] = (bucketDate, 1)
+                        buckets[key] = (bucketDate, [asset.localIdentifier])
                     }
                 }
 
                 let sortedBuckets =
                     buckets
-                    .map { (key: $0.key, date: $0.value.date, count: $0.value.count) }
+                    .map { (key: $0.key, date: $0.value.date, ids: $0.value.ids) }
                     .sorted { $0.date > $1.date }
                     .map {
-                        MonthBucket(key: $0.key, title: dateManager.displayMonth(from: $0.date), totalCount: $0.count)
+                        MonthBucket(key: $0.key, title: dateManager.displayMonth(from: $0.date),
+                                    totalCount: $0.ids.count, assetIds: $0.ids)
                     }
 
                 self?.setCachedMonthBuckets(sortedBuckets, mediaType: mediaType)
@@ -235,7 +239,10 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
     func countBinAssets(withLocalIdentifiers ids: [String], inMonthKey monthKey: String) async -> Int {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                guard let dateRange = DateFormatterManager.shared.monthDateRange(forMonthKey: monthKey) else {
+                // A year session key ("year-2012") counts the whole year, as fetchPhotos(forMonthKey:) fetches it
+                let dateManager = DateFormatterManager.shared
+                guard let dateRange = dateManager.monthDateRange(forMonthKey: monthKey)
+                    ?? dateManager.yearDateRange(forYearKey: monthKey) else {
                     continuation.resume(returning: 0)
                     return
                 }

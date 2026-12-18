@@ -32,7 +32,12 @@ struct YearSection {
         self.year = year
         self.months = months
         self.isSparse = isSparse
-            ?? (months.reduce(0) { $0 + $1.currentPhotoCount } < GeneralConstants.BulkYear.sparseYearThreshold)
+            ?? Self.isSparse(totalCount: months.reduce(0) { $0 + $1.currentPhotoCount })
+    }
+
+    /// The one rule for a sparse year: its items, all months together, under the threshold.
+    static func isSparse(totalCount: Int) -> Bool {
+        totalCount < GeneralConstants.BulkYear.sparseYearThreshold
     }
 
     var totalItemCount: Int {

@@ -33,6 +33,8 @@ final class SimilarPhotosHelpSheet: UIViewController {
         static let titleToSubtitle: CGFloat = 6
         static let hintSpacing: CGFloat = 12
         static let buttonBottom = GeneralConstants.Spacer.compactSheetButtonBottom
+        /// The gap a page sheet leaves under the top safe area (its maximum detent's top)
+        static let sheetTopClearance: CGFloat = 20
         static let regularThumbnail: CGFloat = 72
         static let compactThumbnail: CGFloat = 60
     }
@@ -160,6 +162,9 @@ final class SimilarPhotosHelpSheet: UIViewController {
     private var spacing = Spacing.regular
     private var fittedHeight: CGFloat = 0
     private var usesMaximumDetent = false
+    /// A detent change measured while the sheet was being presented, applied once it's up
+    /// (`viewDidAppear`) rather than mid-animation.
+    private var needsDetentRefresh = false
     private var appliedTableFold: CGRect?
 
     private var headerTopConstraint: NSLayoutConstraint?
@@ -208,6 +213,15 @@ final class SimilarPhotosHelpSheet: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        // Before iOS 26 an animated presentation left the custom detent's sheet at the height it
+        // was resolved at but placed for a taller one, ending above the tab bar (iPhone SE,
+        // iOS 18); resolving it again once it's up puts its bottom on the screen's edge
+        var refreshesDetent = needsDetentRefresh
+        if #unavailable(iOS 26.0) { refreshesDetent = true }
+        needsDetentRefresh = false
+        if refreshesDetent, #available(iOS 16.0, *), let sheet = sheetPresentationController {
+            sheet.animateChanges { sheet.invalidateDetents() }
+        }
         sampleCard.startIdleLoop()
         // The camera clearance waits for the sheet to settle
         view.setNeedsLayout()
@@ -387,6 +401,13 @@ final class SimilarPhotosHelpSheet: UIViewController {
         let insets = window?.safeAreaInsets ?? .zero
         let width = min(Layout.maximumContentWidth, windowSize.width - 2 * Layout.sidePadding)
         fittedHeight = contentHeight(forWidth: width)
+        // A sheet that won't hold its content takes the compact layout before its first detent,
+        // so it opens at its final height (a page sheet stops about 20pt under the top safe area)
+        let room = windowSize.height - insets.top - Layout.sheetTopClearance - insets.bottom
+        if !isCompact, !hasTableFold, fittedHeight > room + 0.5 {
+            applyCompactSpacing()
+            fittedHeight = contentHeight(forWidth: width)
+        }
 
         if #available(iOS 16.0, *) {
             sheet.detents = [
@@ -440,6 +461,8 @@ final class SimilarPhotosHelpSheet: UIViewController {
         guard #available(iOS 16.0, *), let sheet = sheetPresentationController else { return }
         if view.window != nil, !isBeingPresented {
             sheet.animateChanges { sheet.invalidateDetents() }
+        } else if isBeingPresented {
+            needsDetentRefresh = true
         } else {
             sheet.invalidateDetents()
         }
@@ -453,7 +476,11 @@ final class SimilarPhotosHelpSheet: UIViewController {
         guard !isCompact, width > 0, !hasTableFold else { return }
         let available = view.bounds.height - view.safeAreaInsets.top - view.safeAreaInsets.bottom
         guard available > 0, contentHeight(forWidth: width) > available + 0.5 else { return }
+        applyCompactSpacing()
+        view.layoutIfNeeded()
+    }
 
+    private func applyCompactSpacing() {
         isCompact = true
         spacing = .compact
         sampleCard.maximumThumbnailSide = Layout.compactThumbnail
@@ -461,7 +488,6 @@ final class SimilarPhotosHelpSheet: UIViewController {
         headerToCardConstraint?.constant = spacing.headerToCard
         cardToHintsConstraint?.constant = spacing.cardToHints
         hintsToButtonConstraint?.constant = spacing.hintsToButton
-        view.layoutIfNeeded()
     }
 
     // MARK: - iPhone Duo camera

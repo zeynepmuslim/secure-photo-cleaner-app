@@ -84,6 +84,19 @@ private enum Strings {
         String(format: NSLocalizedString("deleteBin.binCountTitle", comment: "Bin count title, e.g. 'Bin · 5'"), count)
     }
     static let allCleanedTitle = NSLocalizedString("deleteBin.allCleanedTitle", comment: "All cleaned up title")
+    static func movedToRecentlyDeleted(count: Int) -> String {
+        String.localizedStringWithFormat(
+            NSLocalizedString("deleteBin.movedToRecentlyDeleted", comment: "Header pill after deleting some of the bin, e.g. '2 items moved to Recently Deleted'"),
+            count)
+    }
+    static func movedWithFreed(moved: String, size: String) -> String {
+        String(format: NSLocalizedString("deleteBin.movedWithFreed", comment: "Header pill after deleting some of the bin with the space freed, e.g. '2 items moved to Recently Deleted · 12 MB freed'"), moved, size)
+    }
+    static func selectedCount(_ count: Int) -> String {
+        String.localizedStringWithFormat(
+            NSLocalizedString("deleteBin.selectedCount", comment: "Nav title in edit mode, e.g. '2 selected'"),
+            count)
+    }
 }
 
 final class DeleteBinViewController: UIViewController {
@@ -100,6 +113,8 @@ final class DeleteBinViewController: UIViewController {
         label.layer.cornerRadius = 16
         label.layer.cornerCurve = .continuous
         label.layer.masksToBounds = true
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.8
         label.accessibilityIdentifier = "deleteBin.header"
         return label
     }()
@@ -187,6 +202,8 @@ final class DeleteBinViewController: UIViewController {
         let key: String
         let title: String
         let mediaType: PHAssetMediaType
+        /// Set for a sparse year, which is reviewed as one session.
+        var yearSection: YearSection?
     }
 
     private enum EmptyLayout {
@@ -202,7 +219,11 @@ final class DeleteBinViewController: UIViewController {
     }
 
     private var isEditMode = false
-    private var binSpacerWidthConstraint: NSLayoutConstraint?
+    /// The header pill's "N items moved to Recently Deleted" after a partial delete; it restores
+    /// the count when it fires
+    private var deleteConfirmationWorkItem: DispatchWorkItem?
+    /// The window rect last handed to the bin as its slot in the edit row.
+    private var lastSentBinSlot: CGRect?
     private var collectionViewBottomConstraint: NSLayoutConstraint!
     private var needsReload = true
     private var isLoadingPhotos = false
@@ -221,7 +242,7 @@ final class DeleteBinViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        title = Strings.navTitle
+        applyTitle()
         navigationController?.navigationBar.prefersLargeTitles = false
         navigationItem.largeTitleDisplayMode = .never
 
@@ -278,16 +299,16 @@ final class DeleteBinViewController: UIViewController {
         editButtonsEdges?.update(railEdge: railEdge)
         emptyStateView.update(railEdge: railEdge)
         updateRailHeader()
-        updateBinSpacerWidth(animated: false)
+        sendBinSlotIfNeeded()
         headerLabel.layer.cornerRadius = headerLabel.bounds.height / 2
         headerLabel.layer.cornerCurve = .continuous
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        DispatchQueue.main.async { [weak self] in
-            self?.updateBinSpacerWidth(animated: false)
-        }
+        // Every push and pop puts the bin back in its standard place
+        lastSentBinSlot = nil
+        sendBinSlotIfNeeded()
         // Every push and pop lets the bin button show again; the empty states have their own
         // bottom row where it would float
         if isShowingEmptyState {
@@ -376,10 +397,6 @@ final class DeleteBinViewController: UIViewController {
         editButtonsEdges = edges
         NSLayoutConstraint.activate(edges.initialConstraints)
 
-        binSpacerWidthConstraint = binSpacerView.widthAnchor.constraint(equalToConstant: 0)
-        binSpacerWidthConstraint?.priority = .defaultLow
-        binSpacerWidthConstraint?.isActive = true
-
         collectionViewBottomConstraint = collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         collectionViewBottomConstraint.isActive = true
     }
@@ -431,6 +448,18 @@ final class DeleteBinViewController: UIViewController {
         isEditMode = editing
         collectionView.allowsMultipleSelection = editing
 
+        // The bin takes the edit row's trailing half, so Remove and Delete share its edges.
+        // Placed before the scale-in, so the slot is read at full size.
+        if editing {
+            editButtonsStack.transform = .identity
+            view.layoutIfNeeded()
+            lastSentBinSlot = nil
+            sendBinSlotIfNeeded()
+        } else if lastSentBinSlot != nil {
+            lastSentBinSlot = nil
+            binController?.setBinButtonPlacement(.standard)
+        }
+
         if animated {
             if editing {
                 editButtonsStack.isHidden = false
@@ -472,8 +501,6 @@ final class DeleteBinViewController: UIViewController {
         }
 
         updateEditModeButtonsState()
-        notifyEditStateChange()
-        updateBinSpacerWidth(animated: true)
         // No reload of the visible cells: they only show selection, which the deselect above updates.
         // Removing items calls this right after `deleteItems`, and reloading the pre-delete visible
         // index paths there crashed UICollectionView (invalid batch updates).
@@ -483,47 +510,30 @@ final class DeleteBinViewController: UIViewController {
         let hasSelection = collectionView.indexPathsForSelectedItems?.isEmpty == false
         removeSelectedButton.isEnabled = hasSelection
 
+        applyTitle()
         notifyEditStateChange()
-        updateBinSpacerWidth(animated: true)
     }
 
-    private func updateBinSpacerWidth(animated: Bool) {
-        guard let binButton = findFloatingBinButton() else {
-            binSpacerWidthConstraint?.constant = 0
-            return
-        }
-        let isVisible = !binButton.isHidden && binButton.alpha > 0.01
-        let measuredWidth = max(binButton.bounds.width, binButton.intrinsicContentSize.width)
-        binSpacerWidthConstraint?.constant = isVisible ? measuredWidth : 0
-
-        let animations = {
-            self.editButtonsStack.layoutIfNeeded()
-        }
-
-        if animated {
-            UIView.animate(withDuration: 0.25, delay: 0, options: .curveEaseInOut) {
-                animations()
-            }
+    /// "N selected" while editing; otherwise the bin's own title (the month's bin when filtered)
+    private func applyTitle() {
+        if isEditMode {
+            title = Strings.selectedCount(collectionView.indexPathsForSelectedItems?.count ?? 0)
+        } else if filterMonthKey != nil, let filterMonthTitle {
+            title = Strings.monthBinTitle(monthTitle: filterMonthTitle)
+        } else if filterMonthKey != nil, !photoAssets.isEmpty {
+            title = Strings.binCountTitle(count: photoAssets.count)
         } else {
-            animations()
+            title = Strings.navTitle
         }
     }
 
-    private func findFloatingBinButton() -> FloatingBinButton? {
-        guard let rootView = tabBarController?.view else { return nil }
-        return findFloatingBinButton(in: rootView)
-    }
-
-    private func findFloatingBinButton(in view: UIView) -> FloatingBinButton? {
-        if let button = view as? FloatingBinButton {
-            return button
-        }
-        for subview in view.subviews {
-            if let match = findFloatingBinButton(in: subview) {
-                return match
-            }
-        }
-        return nil
+    /// Hands the bin the edit row's trailing slot while edit mode is on, whenever it moves.
+    private func sendBinSlotIfNeeded() {
+        guard isEditMode, editButtonsStack.transform == .identity, view.window != nil else { return }
+        let rect = binSpacerView.convert(binSpacerView.bounds, to: nil)
+        guard rect.width > 0, rect != lastSentBinSlot else { return }
+        lastSentBinSlot = rect
+        binController?.setBinButtonPlacement(.slot(rect, matchesHeight: true))
     }
 
     private func notifyEditStateChange() {
@@ -562,7 +572,8 @@ final class DeleteBinViewController: UIViewController {
     @objc private func handleDeleteSelected() {
         guard let selectedItems = collectionView.indexPathsForSelectedItems, !selectedItems.isEmpty else { return }
 
-        let selectedAssets = selectedItems.map { photoAssets[$0.item] }
+        let selectedAssets = selectedItems.compactMap { asset(at: $0) }
+        guard !selectedAssets.isEmpty else { return }
 
         let alert = UIAlertController(
             title: Strings.deleteConfirmTitle(assets: selectedAssets),
@@ -740,13 +751,7 @@ final class DeleteBinViewController: UIViewController {
                 self.isLoadingPhotos = false
                 self.needsReload = false
 
-                if self.filterMonthKey != nil {
-                    if let monthTitle = self.filterMonthTitle {
-                        self.title = Strings.monthBinTitle(monthTitle: monthTitle)
-                    } else {
-                        self.title = Strings.binCountTitle(count: self.photoAssets.count)
-                    }
-                }
+                self.applyTitle()
             }
         }
     }
@@ -815,6 +820,8 @@ final class DeleteBinViewController: UIViewController {
     }
 
     private func updateHeader() {
+        // The partial-delete confirmation holds the pill until it fires
+        guard deleteConfirmationWorkItem == nil else { return }
         let currentAssets = photoAssets
 
         headerLabel.text = Strings.photoCount(assets: currentAssets)
@@ -830,11 +837,41 @@ final class DeleteBinViewController: UIViewController {
             let sizeString = estimatedSize.formattedBytes()
 
             DispatchQueue.main.async {
-                if self.photoAssets.count == currentAssets.count {
+                if self.photoAssets.count == currentAssets.count, self.deleteConfirmationWorkItem == nil {
                     self.headerLabel.text = Strings.photoCountWithSize(assets: currentAssets, size: sizeString)
                 }
             }
         }
+    }
+
+    /// After deleting some of the bin, the header pill says how many items went to Recently
+    /// Deleted and the space freed for 3 s, with a success haptic and a VoiceOver announcement,
+    /// then shows the bin's count again. Deleting everything shows "All cleaned up" instead.
+    private func showDeleteConfirmation(count: Int, freedBytes: Int64) {
+        let moved = Strings.movedToRecentlyDeleted(count: count)
+        let text = freedBytes > 0 ? Strings.movedWithFreed(moved: moved, size: freedBytes.formattedBytes()) : moved
+
+        deleteConfirmationWorkItem?.cancel()
+        let restore = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.deleteConfirmationWorkItem = nil
+            guard !self.photoAssets.isEmpty else { return }
+            self.crossDissolveHeader { self.updateHeader() }
+        }
+        deleteConfirmationWorkItem = restore
+        crossDissolveHeader { self.headerLabel.text = text }
+
+        HapticFeedbackManager.shared.success()
+        UIAccessibility.post(notification: .announcement, argument: text)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: restore)
+    }
+
+    private func crossDissolveHeader(_ change: @escaping () -> Void) {
+        guard !UIAccessibility.isReduceMotionEnabled else {
+            change()
+            return
+        }
+        UIView.transition(with: headerLabel, duration: 0.25, options: .transitionCrossDissolve, animations: change)
     }
 
     // MARK: - Empty State
@@ -899,6 +936,14 @@ final class DeleteBinViewController: UIViewController {
             }
         }
         guard let newest = DashboardCardManager.shared.newestInProgressMonth() else { return nil }
+        if let year = DateFormatterManager.year(fromYearKey: newest.monthKey) {
+            // A sparse year's session: titled with the year, opened as its row on the list opens it
+            let buckets = PhotoLibraryService.shared.getCachedMonthBuckets(mediaType: newest.mediaType) ?? []
+            return ReviewTarget(
+                key: newest.monthKey, title: year, mediaType: newest.mediaType,
+                yearSection: MonthsListViewController.sparseYearSection(
+                    year: year, mediaType: newest.mediaType, buckets: buckets))
+        }
         return ReviewTarget(
             key: newest.monthKey,
             title: DateFormatterManager.shared.displayMonth(fromMonthKey: newest.monthKey),
@@ -966,7 +1011,8 @@ final class DeleteBinViewController: UIViewController {
             navigationController?.popToRootViewController(animated: false)
         }
         MonthsListViewController.openHub(
-            in: tabBarController, mediaType: target.mediaType, title: target.title, key: target.key)
+            in: tabBarController, mediaType: target.mediaType, title: target.title, key: target.key,
+            yearSection: target.yearSection)
     }
 
     /// The Photos tab's months list.
@@ -1300,6 +1346,8 @@ final class DeleteBinViewController: UIViewController {
                 if removeFromGrid(assets) {
                     pendingEmptyKind = .freshEmpty(assets: assets, bytes: freedBytes)
                     updateUI()
+                } else {
+                    showDeleteConfirmation(count: assets.count, freedBytes: freedBytes)
                 }
 
                 if isEditMode {
@@ -1354,6 +1402,8 @@ extension DeleteBinViewController: UICollectionViewDataSource {
 
         cell.imageView.image = nil
         cell.representedAssetIdentifier = asset.localIdentifier
+        cell.setVideoDuration(
+            asset.mediaType == .video ? DateFormatterManager.shared.formatVideoDuration(asset.duration) : nil)
         print("[BIN DEBUG] cellForItem: index=\(indexPath.item), assetId=\(asset.localIdentifier)")
 
         ImageCacheService.shared.loadImage(

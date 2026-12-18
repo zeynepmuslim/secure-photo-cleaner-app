@@ -23,6 +23,10 @@ private enum Strings {
     static let year = NSLocalizedString("monthsList.year", comment: "Year filter label")
     static let filter = NSLocalizedString("monthsList.filter", comment: "Filter button label")
     static let resetFilters = NSLocalizedString("monthsList.resetFilters", comment: "Reset filters button title")
+    static let noFilterMatchTitle = NSLocalizedString(
+        "monthsList.noFilterMatchTitle", comment: "Empty state title when the year and status filters match no month")
+    static let noFilterMatchMessage = NSLocalizedString(
+        "monthsList.noFilterMatchMessage", comment: "Empty state message when the filters match no month")
     static let photos = NSLocalizedString("monthsList.photos", comment: "Photos tab/nav title")
     static let videos = NSLocalizedString("monthsList.videos", comment: "Videos tab/nav title")
     static let older = NSLocalizedString("monthsList.older", comment: "Section header for entries older than tracked years")
@@ -777,11 +781,13 @@ final class MonthsListViewController: UIViewController {
         case notAsked
         /// Access denied or restricted.
         case off
+        /// The year and status filters match no month; the filters stay until reset.
+        case noFilterMatch
 
         /// States with work elsewhere keep the bin, in a slot beside the primary button.
         var keepsBinButton: Bool {
             switch self {
-            case .emptyThis, .limitedNoneOfThis: return true
+            case .emptyThis, .limitedNoneOfThis, .noFilterMatch: return true
             case .emptyLibrary, .limitedNothing, .notAsked, .off: return false
             }
         }
@@ -824,9 +830,16 @@ final class MonthsListViewController: UIViewController {
     /// newest unfinished month or sparse-year session, else none.
     private func otherTarget(in buckets: [PhotoLibraryService.MonthBucket]) -> OtherTarget? {
         let other = otherMediaType
-        if let info = DashboardCardManager.shared.newestInProgressMonth(mediaType: other),
-           let bucket = buckets.first(where: { $0.key == info.monthKey }) {
-            return OtherTarget(key: bucket.key, title: bucket.title, liveTotal: bucket.totalCount, yearSection: nil)
+        if let info = DashboardCardManager.shared.newestInProgressMonth(mediaType: other) {
+            if let infoYear = DateFormatterManager.year(fromYearKey: info.monthKey) {
+                // A sparse year in progress, as its row on that tab's list
+                if let section = Self.sparseYearSection(year: infoYear, mediaType: other, buckets: buckets) {
+                    return OtherTarget(
+                        key: info.monthKey, title: infoYear, liveTotal: section.totalItemCount, yearSection: section)
+                }
+            } else if let bucket = buckets.first(where: { $0.key == info.monthKey }) {
+                return OtherTarget(key: bucket.key, title: bucket.title, liveTotal: bucket.totalCount, yearSection: nil)
+            }
         }
 
         func year(of bucket: PhotoLibraryService.MonthBucket) -> String {
@@ -849,22 +862,9 @@ final class MonthsListViewController: UIViewController {
             // A sparse year is one session under its year key
             let yearKey = "year-\(bucketYear)"
             guard !progressStore.isComplete(monthKey: yearKey, mediaType: other) else { continue }
-            let months = buckets.filter { year(of: $0) == bucketYear }.map { bucket -> MonthItem in
-                let progress = progressStore.getProgress(forMonthKey: bucket.key, mediaType: other)
-                return MonthItem(
-                    title: bucket.title,
-                    key: bucket.key,
-                    currentPhotoCount: bucket.totalCount,
-                    reviewedCount: progress.reviewedCount,
-                    keptCount: progress.keptCount,
-                    deletedCount: progress.deletedCount,
-                    storedCount: progress.storedCount,
-                    originalTotalCount: progress.originalTotalCount,
-                    mediaType: other)
-            }
             return OtherTarget(
                 key: yearKey, title: bucketYear, liveTotal: yearTotal,
-                yearSection: YearSection(year: bucketYear, months: months))
+                yearSection: Self.sparseYearSection(year: bucketYear, mediaType: other, buckets: buckets))
         }
         return nil
     }
@@ -935,13 +935,26 @@ final class MonthsListViewController: UIViewController {
                 accessory: card,
                 actionTitle: Strings.openSettings,
                 onAction: { [weak self] in self?.openAppSettings() })
+        case .noFilterMatch:
+            emptyStateView.configure(
+                hero: .symbol("line.3.horizontal.decrease.circle"),
+                title: Strings.noFilterMatchTitle,
+                message: Strings.noFilterMatchMessage,
+                actionTitle: Strings.resetFilters,
+                actionIcon: "arrow.counterclockwise",
+                onAction: { [weak self] in self?.handleResetFiltersTap() })
         }
 
         let isFirstShow = shownState == nil
         shownState = state
         tableView.isHidden = true
         removeSkeleton()
-        filterBarButton?.isEnabled = false
+        // With no match the filters stay usable, so another choice can bring months back
+        if case .noFilterMatch = state {
+            filterBarButton?.isEnabled = true
+        } else {
+            filterBarButton?.isEnabled = false
+        }
         emptyStateView.isHidden = false
         emptyStateView.update(railEdge: DuoLayout.railEdge(tabBarController, in: view))
         if isFirstShow {
@@ -1114,6 +1127,12 @@ final class MonthsListViewController: UIViewController {
                         counts = clamped
                         self.progressStore.save(clamped, forMonthKey: bucket.key, mediaType: self.mediaType)
                     }
+                    // A complete month that holds an unreviewed item (one replaced another) opens again
+                    if let reopened = ProcessedAssets.reopenIfReplaced(
+                        monthKey: bucket.key, mediaType: self.mediaType, assetIds: bucket.assetIds,
+                        progressStore: self.progressStore) {
+                        counts = reopened
+                    }
 
                     return MonthItem(
                         title: bucket.title,
@@ -1128,19 +1147,34 @@ final class MonthsListViewController: UIViewController {
                     )
                 }
 
+                self.reopenReplacedSparseYears(buckets)
                 self.allMonths = allMonths
-                self.applyFilters()
                 guard allMonths.isEmpty else {
+                    // Before the filters, which may show their own "no match" state
                     self.hideSkeletonLoading()
                     self.hideState()
+                    self.applyFilters()
                     return false
                 }
+                self.applyFilters()
                 return true
             }
             guard isEmpty, !Task.isCancelled else { return }
             let state = await self.resolveEmptyState(status: status)
             guard !Task.isCancelled else { return }
             await MainActor.run { self.showState(state) }
+        }
+    }
+
+    /// A sparse year's `year-YYYY` session gets the same check as a month: complete, yet holding an
+    /// item that isn't processed, it opens again. The year's ids come from its months' buckets.
+    private func reopenReplacedSparseYears(_ buckets: [PhotoLibraryService.MonthBucket]) {
+        let byYear = Dictionary(grouping: buckets) { String($0.key.prefix(4)) }
+        for (year, months) in byYear {
+            let ids = months.flatMap(\.assetIds)
+            guard YearSection.isSparse(totalCount: ids.count) else { continue }
+            ProcessedAssets.reopenIfReplaced(
+                monthKey: DateFormatterManager.yearKey(for: year), mediaType: mediaType, assetIds: ids, progressStore: progressStore)
         }
     }
 
@@ -1263,13 +1297,6 @@ final class MonthsListViewController: UIViewController {
             return months.isEmpty ? nil : YearSection(year: section.year, months: months, isSparse: false)
         }
 
-        if hasActiveFilter && !allMonths.isEmpty && sections.isEmpty {
-            activeYearFilter = nil
-            activeStatusFilter = .all
-            applyFilters()
-            return
-        }
-
         self.yearSections = sections
 
         // 3. Reload
@@ -1283,6 +1310,15 @@ final class MonthsListViewController: UIViewController {
         }
         // A hub pushed before the rows arrived (no rows, no split) moves into the detail now
         absorbPushedHubs()
+
+        // Filters that match nothing stay, with a state that says so and offers a reset
+        let matchesNothing = hasActiveFilter && !allMonths.isEmpty && sections.isEmpty
+        if matchesNothing {
+            if case .noFilterMatch? = shownState {} else { showState(.noFilterMatch) }
+        } else if case .noFilterMatch? = shownState {
+            hideState()
+            tableView.isHidden = false
+        }
     }
 
     /// The active status filter, with the same "complete" test as everywhere
@@ -1334,7 +1370,13 @@ final class MonthsListViewController: UIViewController {
             yearActions.append(action)
         }
 
-        let yearMenu = UIMenu(title: Strings.year, options: .displayInline, children: yearActions)
+        // The years open as a submenu titled with the current choice, so a long list of
+        // years doesn't push the menu past a small screen
+        let yearSubmenu = UIMenu(
+            title: activeYearFilter ?? Strings.allYears,
+            image: UIImage(systemName: "calendar"),
+            children: yearActions)
+        let yearMenu = UIMenu(title: Strings.year, options: .displayInline, children: [yearSubmenu])
 
         // Main Menu
         let menu = UIMenu(title: Strings.filter, children: [statusMenu, yearMenu])
@@ -1365,7 +1407,7 @@ final class MonthsListViewController: UIViewController {
     // MARK: - Actions
 
     @objc private func handleHelpTap() {
-        let onboardingVC = OnboardingViewController()
+        let onboardingVC = OnboardingViewController(isHelp: true)
 
         // Haptic feedback
         HapticFeedbackManager.shared.impact(intensity: .medium)

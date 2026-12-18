@@ -31,9 +31,8 @@ final class MediaPreviewViewController: UIViewController {
         static let segmentSpacing: CGFloat = 8
         static let regularSegmentHeight = GeneralConstants.ButtonSize.mediumLarge
         static let compactSegmentHeight: CGFloat = 46
-        /// The current choice's segment is this much wider than each of the others, so its icon
-        /// and longer title fit on the iPhone SE.
-        static let currentSegmentWidthRatio: CGFloat = 1.5
+        /// A segment whose title doesn't fit drops its icon, then shrinks its title this far at most.
+        static let minimumSegmentTitleScale: CGFloat = 0.85
         static let segmentTitleSize: CGFloat = 16
         static let segmentIconSize: CGFloat = 15
         static let segmentInsets = NSDirectionalEdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8)
@@ -159,7 +158,7 @@ final class MediaPreviewViewController: UIViewController {
     private let actionStackView: UIStackView = {
         let stack = UIStackView()
         stack.axis = .horizontal
-        stack.distribution = .fill
+        stack.distribution = .fillEqually
         stack.spacing = Layout.segmentSpacing
         stack.translatesAutoresizingMaskIntoConstraints = false
         return stack
@@ -168,6 +167,14 @@ final class MediaPreviewViewController: UIViewController {
     private let keepButton = DynamicGlassButton()
     private let leaveInBinButton = DynamicGlassButton()
     private let storeButton = DynamicGlassButton()
+
+    /// How a segment's content fits its (equal) width: icon and title, or the title alone,
+    /// scaled down to `Layout.minimumSegmentTitleScale` at most.
+    private enum SegmentFit: Equatable {
+        case full
+        case titleOnly(scale: CGFloat)
+    }
+    private var segmentFits: [UndoAction.ActionType: SegmentFit] = [:]
 
     private var segments: [(type: UndoAction.ActionType, button: DynamicGlassButton)] {
         [(.keep, keepButton), (.delete, leaveInBinButton), (.store, storeButton)]
@@ -256,6 +263,7 @@ final class MediaPreviewViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         applyMetricsIfNeeded()
+        updateSegmentFits()
         UIView.performWithoutAnimation {
             updateOcclusionClearance()
             updateMediaCardSize()
@@ -427,11 +435,6 @@ final class MediaPreviewViewController: UIViewController {
             titleRow.topAnchor.constraint(equalTo: previewArea.bottomAnchor, constant: Layout.rowGap),
             titleLeading, titleTrailing,
 
-            // Keep and Store share a width; the current choice is half again as wide.
-            keepButton.widthAnchor.constraint(equalTo: storeButton.widthAnchor),
-            leaveInBinButton.widthAnchor.constraint(
-                equalTo: keepButton.widthAnchor, multiplier: Layout.currentSegmentWidthRatio),
-
             actionsGap,
             actionsLeading, actionsTrailing,
 
@@ -541,23 +544,60 @@ final class MediaPreviewViewController: UIViewController {
             animations: styleSegments)
     }
 
-    private func applyStyle(to button: DynamicGlassButton, type: UndoAction.ActionType, isSelected: Bool) {
-        let color = type.displayColor
-        let symbol = UIImage(
+    /// Measures each segment's title (and icon) against its width; restyles only when a fit changes.
+    private func updateSegmentFits() {
+        var fits: [UndoAction.ActionType: SegmentFit] = [:]
+        let insets = segmentInsets
+        let font = UIFont.systemFont(ofSize: Layout.segmentTitleSize, weight: .semibold)
+        for (type, button) in segments {
+            let room = button.bounds.width - insets.leading - insets.trailing
+            guard room > 0 else { return }
+            let titleWidth = ceil((segmentTitle(for: type) as NSString).size(withAttributes: [.font: font]).width)
+            let iconWidth = segmentSymbolImage(for: type)?.size.width ?? 0
+            if titleWidth + segmentImagePadding + iconWidth <= room {
+                fits[type] = .full
+            } else if titleWidth <= room {
+                fits[type] = .titleOnly(scale: 1)
+            } else {
+                fits[type] = .titleOnly(scale: max(Layout.minimumSegmentTitleScale, room / titleWidth))
+            }
+        }
+        guard fits != segmentFits else { return }
+        segmentFits = fits
+        applySegmentStyles(animated: false)
+    }
+
+    private func segmentSymbolImage(for type: UndoAction.ActionType) -> UIImage? {
+        UIImage(
             systemName: segmentSymbol(for: type),
             withConfiguration: UIImage.SymbolConfiguration(pointSize: Layout.segmentIconSize, weight: .semibold))
+    }
+
+    private func applyStyle(to button: DynamicGlassButton, type: UndoAction.ActionType, isSelected: Bool) {
+        let color = type.displayColor
+        let fit = segmentFits[type] ?? .full
+        let symbol: UIImage?
+        let titleSize: CGFloat
+        switch fit {
+        case .full:
+            symbol = segmentSymbolImage(for: type)
+            titleSize = Layout.segmentTitleSize
+        case .titleOnly(let scale):
+            symbol = nil
+            titleSize = Layout.segmentTitleSize * scale
+        }
         if isSelected {
             button.configure(
                 title: segmentTitle(for: type), image: symbol, style: .prominent,
                 backgroundColor: color, foregroundColor: type.displayInk,
-                fontSize: Layout.segmentTitleSize, contentInsets: segmentInsets)
+                fontSize: titleSize, contentInsets: segmentInsets)
         } else {
             // Clear glass repaints template symbols in its own ink, so the symbol is drawn in its color.
             button.configure(
                 title: segmentTitle(for: type),
                 image: symbol?.withTintColor(color, renderingMode: .alwaysOriginal), style: .regular,
                 backgroundColor: .tertiarySystemFill, foregroundColor: .label,
-                fontSize: Layout.segmentTitleSize, contentInsets: segmentInsets)
+                fontSize: titleSize, contentInsets: segmentInsets)
         }
         button.configuration?.imagePadding = segmentImagePadding
         button.configuration?.titleLineBreakMode = .byTruncatingTail

@@ -412,7 +412,9 @@ final class ProcessingLoadingViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .mainBackground
-        title = monthKey == nil ? filterType.cardTitle(mediaType: mediaType) : monthTitle
+        // No title: the filter's big name and the scope line say what and where, and the back
+        // button already names the month (the hub's back title)
+        navigationItem.title = ""
         navigationItem.largeTitleDisplayMode = .never
 
         setupUI()

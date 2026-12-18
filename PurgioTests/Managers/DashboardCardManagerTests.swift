@@ -84,4 +84,26 @@ struct DashboardCardManagerTests {
         #expect(months.map(\.mediaType) == [.video, .image])
         #expect(months.last?.percentComplete == 40)
     }
+
+    @Test func newestInProgressIncludesASparseYearByDate() {
+        let directory = TemporaryDirectory()
+        let testDefaults = TestDefaults()
+        let progress = ReviewProgressStore(directory: directory.url)
+        func save(_ key: String, _ media: PHAssetMediaType = .image, reviewed: Int, total: Int) {
+            progress.save(ReviewCounts(currentIndex: reviewed, reviewed: reviewed, deleted: 0, kept: reviewed,
+                                       stored: 0, total: total), forMonthKey: key, mediaType: media)
+        }
+        save("2011-04", reviewed: 1, total: 60)
+        save("year-2012", reviewed: 3, total: 20)
+        save("2012-12", .video, reviewed: 1, total: 4)
+        save("year-2018", .video, reviewed: 20, total: 20)   // complete
+
+        let manager = DashboardCardManager(defaults: testDefaults.defaults, progressStore: progress)
+
+        // Photos: the 2012 year session sorts after 2011's month
+        #expect(manager.newestInProgressMonth(mediaType: .image)?.monthKey == "year-2012")
+        #expect(manager.newestInProgressMonth(mediaType: .video)?.monthKey == "2012-12")
+        // The random resume card still reads plain months only
+        #expect(!manager.getInProgressMonths().contains { $0.monthKey.hasPrefix("year-") })
+    }
 }

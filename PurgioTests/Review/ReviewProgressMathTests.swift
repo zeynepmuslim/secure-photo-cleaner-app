@@ -173,4 +173,40 @@ struct ReviewProgressMathTests {
         #expect(ReviewProgressMath.firstUnprocessedIndex(in: items, skipICloud: true) { $0 == "a" } == 2)
         #expect(ReviewProgressMath.firstUnprocessedIndex(in: [], skipICloud: false) { _ in false } == 0)
     }
+
+    // MARK: - Replaced items
+
+    @Test func aCompleteRecordWithAnUnprocessedItemOpensAgain() throws {
+        // The year's only video was deleted (1/1, 1 deleted) and a new one added: total unchanged
+        let reopened = try #require(ReviewProgressMath.reopenedForUnprocessed(
+            counts(index: 1, reviewed: 1, deleted: 1, total: 1), liveCount: 1, processedCount: 0))
+        #expect(reopened == counts(index: 0, reviewed: 0, deleted: 0, total: 1))
+    }
+
+    @Test func reopeningClampsDeletedThenKeptThenStored() throws {
+        let reopened = try #require(ReviewProgressMath.reopenedForUnprocessed(
+            counts(index: 10, reviewed: 10, deleted: 4, kept: 4, stored: 2, total: 10),
+            liveCount: 10, processedCount: 7))
+        #expect(reopened == counts(index: 7, reviewed: 7, deleted: 4, kept: 3, stored: 0, total: 10))
+    }
+
+    @Test func aCompleteRecordWithEverythingProcessedStays() {
+        #expect(ReviewProgressMath.reopenedForUnprocessed(
+            counts(index: 3, reviewed: 3, kept: 3, total: 3), liveCount: 3, processedCount: 3) == nil)
+    }
+
+    @Test func onlyCompleteRecordsAreReopened() {
+        #expect(ReviewProgressMath.reopenedForUnprocessed(
+            counts(index: 1, reviewed: 1, kept: 1, total: 3), liveCount: 3, processedCount: 1) == nil)
+        #expect(ReviewProgressMath.reopenedForUnprocessed(.zero, liveCount: 3, processedCount: 0) == nil)
+    }
+
+    // MARK: - Session bin increment
+
+    @Test func sessionIncrementCountsOnlyThisSessionsIdsStillInTheBin() {
+        let bin: Set<String> = ["earlier1", "earlier2", "a", "b"]
+        // Earlier sessions' deletes of the month don't count; "c" was taken out of the bin
+        #expect(ReviewProgressMath.sessionBinIncrement(sessionIds: ["a", "b", "c"]) { bin.contains($0) } == 2)
+        #expect(ReviewProgressMath.sessionBinIncrement(sessionIds: []) { bin.contains($0) } == 0)
+    }
 }

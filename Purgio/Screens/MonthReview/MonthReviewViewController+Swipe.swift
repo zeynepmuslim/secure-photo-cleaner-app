@@ -214,6 +214,7 @@ extension MonthReviewViewController {
             deletedCount += 1
             statsStore.recordDeletion(for: mediaType, bytes: assetSize)
 
+            sessionBinIds.insert(asset.localIdentifier)
             sessionIncrementCount += 1
             updateGlobalBinButtonIncrement()
         } else {

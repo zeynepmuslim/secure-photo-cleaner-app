@@ -180,6 +180,12 @@ final class DashboardCardManager {
     }
 
     func getInProgressMonths() -> [InProgressMonthInfo] {
+        inProgressEntries(includingYearKeys: false)
+    }
+
+    /// Records with reviewed > 0 and < total, plain months only, or also sparse-year sessions
+    /// ("year-YYYY"), newest first.
+    private func inProgressEntries(includingYearKeys: Bool) -> [InProgressMonthInfo] {
         let allProgress = progressStore.getAllProgress()
         var inProgress: [InProgressMonthInfo] = []
 
@@ -204,7 +210,7 @@ final class DashboardCardManager {
                 monthKey = key
             }
 
-            guard isPlainMonthKey(monthKey) else { continue }
+            guard isPlainMonthKey(monthKey) || (includingYearKeys && isYearKey(monthKey)) else { continue }
 
             let percent = Int((Double(progress.reviewedCount) / Double(progress.originalTotalCount)) * 100)
 
@@ -218,17 +224,28 @@ final class DashboardCardManager {
                 ))
         }
 
-        return inProgress.sorted { $0.monthKey > $1.monthKey }
+        return inProgress.sorted { sortKey($0.monthKey) > sortKey($1.monthKey) }
+    }
+
+    /// A year session sorts with the months by date, as its year's last month.
+    private func sortKey(_ monthKey: String) -> String {
+        DateFormatterManager.year(fromYearKey: monthKey).map { "\($0)-12" } ?? monthKey
     }
 
     /// The newest month in progress, of one media type or either. A record can outlive its
     /// month (the library changed since), so when the month buckets are known the month has to
     /// be one of them. The empty Delete Bin and the months list's empty state point at it.
+    /// A sparse year's session ("year-YYYY") counts too, ordered by date with the months; it is
+    /// present while any bucket of its year is.
     func newestInProgressMonth(mediaType: PHAssetMediaType? = nil) -> InProgressMonthInfo? {
-        getInProgressMonths().first { info in
+        inProgressEntries(includingYearKeys: true).first { info in
             if let mediaType, info.mediaType != mediaType { return false }
             guard let buckets = PhotoLibraryService.shared.getCachedMonthBuckets(mediaType: info.mediaType) else {
                 return true
+            }
+            if isYearKey(info.monthKey), let year = DateFormatterManager.year(fromYearKey: info.monthKey) {
+                let prefix = "\(year)-"
+                return buckets.contains { $0.key.hasPrefix(prefix) }
             }
             return buckets.contains { $0.key == info.monthKey }
         }
@@ -452,6 +469,12 @@ final class DashboardCardManager {
 
     func formatYear(_ year: String) -> String {
         return year
+    }
+
+    /// "year-2012": a sparse year reviewed as one session.
+    private func isYearKey(_ monthKey: String) -> Bool {
+        guard let year = DateFormatterManager.year(fromYearKey: monthKey) else { return false }
+        return year.count == 4 && year.allSatisfy { $0.isNumber }
     }
 
     private func isPlainMonthKey(_ monthKey: String) -> Bool {

@@ -10,30 +10,6 @@ import Photos
 import SwiftUI
 import UIKit
 
-private enum Strings {
-    static func screenshotsTitle(month: String) -> String {
-        String(format: NSLocalizedString("monthReview.screenshotsTitle", comment: "Screenshots filter title with month, e.g. 'Screenshots · January 2025'"), month)
-    }
-    static func largeFilesTitle(month: String, isVideo: Bool) -> String {
-        let format = isVideo
-            ? NSLocalizedString("monthReview.largeVideosTitle", comment: "Large videos filter title with month")
-            : NSLocalizedString("monthReview.largePhotosTitle", comment: "Large photos filter title with month")
-        return String(format: format, month)
-    }
-    static func eyesClosedTitle(month: String) -> String {
-        String(format: NSLocalizedString("monthReview.eyesClosedTitle", comment: "Eyes closed filter title with month"), month)
-    }
-    static func screenRecordingsTitle(month: String) -> String {
-        String(format: NSLocalizedString("monthReview.screenRecordingsTitle", comment: "Screen recordings filter title with month"), month)
-    }
-    static func slowMotionTitle(month: String) -> String {
-        String(format: NSLocalizedString("monthReview.slowMotionTitle", comment: "Slow motion filter title with month"), month)
-    }
-    static func timeLapseTitle(month: String) -> String {
-        String(format: NSLocalizedString("monthReview.timeLapseTitle", comment: "Time-lapse filter title with month"), month)
-    }
-}
-
 enum FilterContext {
     case none
     case screenshots
@@ -113,6 +89,8 @@ final class MonthReviewViewController: UIViewController {
     var loadingTask: Task<Void, Never>?
 
     var sessionIncrementCount = 0 // for delete swiping
+    /// The ids this session put in the bin: the bin's "+N" counts those still in it, never earlier sessions' deletes
+    var sessionBinIds = Set<String>()
 
     var binController: FloatingBinButtonController? {
         tabBarController as? FloatingBinButtonController
@@ -239,10 +217,6 @@ final class MonthReviewViewController: UIViewController {
     let filterContext: FilterContext
     let visibleCardCount = 3
 
-    var compactMonthString: String {
-        DateFormatterManager.shared.compactMonth(fromMonthKey: monthKey) ?? monthTitle
-    }
-
     init(
         monthTitle: String, monthKey: String, mediaType: PHAssetMediaType = .image, filterContext: FilterContext = .none
     ) {
@@ -263,21 +237,12 @@ final class MonthReviewViewController: UIViewController {
         view.backgroundColor = screenBackgroundColor
         navigationItem.largeTitleDisplayMode = .never
 
+        // A filter deck names the filter alone: the month is the back button's title (the hub's)
         switch filterContext {
         case .none:
             title = monthTitle
-        case .screenshots:
-            title = Strings.screenshotsTitle(month: compactMonthString)
-        case .largeFiles:
-            title = Strings.largeFilesTitle(month: compactMonthString, isVideo: mediaType == .video)
-        case .eyesClosed:
-            title = Strings.eyesClosedTitle(month: compactMonthString)
-        case .screenRecordings:
-            title = Strings.screenRecordingsTitle(month: compactMonthString)
-        case .slowMotion:
-            title = Strings.slowMotionTitle(month: compactMonthString)
-        case .timeLapse:
-            title = Strings.timeLapseTitle(month: compactMonthString)
+        default:
+            title = MonthFilterStatusStore.FilterType(filterContext: filterContext).cardTitle(mediaType: mediaType)
         }
 
         setupSkeletonLoading()
@@ -390,6 +355,7 @@ final class MonthReviewViewController: UIViewController {
         super.viewWillAppear(animated)
         if isMovingToParent {
             sessionIncrementCount = 0 // First entry - reset session counter
+            sessionBinIds = []
         } else { // Returning from child VC (e.g., DeleteBin)
             refreshSessionIncrementCountFromMonthBin()
             refreshHistoryBadgeFromManager()

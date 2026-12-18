@@ -2033,7 +2033,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ancak Purgio, fotoğraflarını gösterebilmek için iznine ihtiyaç duyuyor."
+            "value" : "Ancak Purgio, fotoğraflarınızı gösterebilmek için izninize ihtiyaç duyuyor."
           }
         },
         "zh-Hans" : {
@@ -2086,7 +2086,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hiçbir verin telefonundan ayrılmayacak."
+            "value" : "Hiçbir veriniz telefonunuzdan ayrılmayacak."
           }
         },
         "zh-Hans" : {
@@ -2987,7 +2987,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotoğrafları Gözat"
+            "value" : "Fotoğraflara Göz At"
           }
         },
         "zh-Hans" : {
@@ -3093,7 +3093,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Videoları Gözat"
+            "value" : "Videolara Göz At"
           }
         },
         "zh-Hans" : {
@@ -3643,7 +3643,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yaptıklarını görmek için incelemeye başlayın!"
+            "value" : "Yaptıklarınızı görmek için incelemeye başlayın!"
           }
         },
         "zh-Hans" : {
@@ -3749,7 +3749,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yaptıkların"
+            "value" : "Yaptıklarınız"
           }
         },
         "zh-Hans" : {
@@ -5058,6 +5058,208 @@
         }
       }
     },
+    "deleteBin.movedToRecentlyDeleted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld Objekt nach „Zuletzt gelöscht“ verschoben"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld Objekte nach „Zuletzt gelöscht“ verschoben"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld item moved to Recently Deleted"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld items moved to Recently Deleted"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld elemento movido a Eliminado"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld elementos movidos a Eliminado"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld élément déplacé dans Supprimés récemment"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld éléments déplacés dans Supprimés récemment"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld項目を「最近削除した項目」に移動しました"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld項目を「最近削除した項目」に移動しました"
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "항목 %lld개를 ‘최근 삭제된 항목’으로 옮겼어요"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "항목 %lld개를 ‘최근 삭제된 항목’으로 옮겼어요"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld öğe Son Silinenler'e taşındı"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld öğe Son Silinenler'e taşındı"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld个项目已移到“最近删除”"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld个项目已移到“最近删除”"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "deleteBin.movedWithFreed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@ · %2$@ freigegeben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ freed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@ · %2$@ liberados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@ · %2$@ libérés"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@ · %2$@を解放"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@ · %2$@ 확보"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ boşaldı"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@ · 释放了%2$@"
+          }
+        }
+      }
+    },
     "deleteBin.navTitle" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6007,6 +6209,155 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "整理照片"
+          }
+        }
+      }
+    },
+    "deleteBin.selectedCount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld ausgewählt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld ausgewählt"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld selected"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld selected"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld seleccionado"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld seleccionados"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld sélectionné"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld sélectionnés"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld項目を選択中"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld項目を選択中"
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld개 선택됨"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld개 선택됨"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld seçildi"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld seçildi"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "已选择%lld项"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "已选择%lld项"
+                }
+              }
+            }
           }
         }
       }
@@ -12513,6 +12864,155 @@
         }
       }
     },
+    "mainTabBar.deleteWithCount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Löschen (%lld)"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Löschen (%lld)"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete (%lld)"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete (%lld)"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Eliminar (%lld)"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Eliminar (%lld)"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Supprimer (%lld)"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Supprimer (%lld)"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "削除（%lld）"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "削除（%lld）"
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "삭제(%lld)"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "삭제(%lld)"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Sil (%lld)"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Sil (%lld)"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "删除（%lld）"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "删除（%lld）"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "mediaPreview.deleteNow" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15230,6 +15730,59 @@
         }
       }
     },
+    "monthReview.nextSession" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Weiter: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Siguiente: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Suivant : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "次へ：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "다음: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sıradaki: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "下一个：%@"
+          }
+        }
+      }
+    },
     "monthReview.screenRecordingsTitle" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15749,7 +16302,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Burada kaydır · üstteki fotoğraf parmağını takip eder"
+            "value" : "Burada kaydırın · üstteki fotoğraf parmağınızı takip eder"
           }
         },
         "zh-Hans" : {
@@ -16869,6 +17422,112 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "与此同时，在“视频”中"
+          }
+        }
+      }
+    },
+    "monthsList.noFilterMatchMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Versuche ein anderes Jahr oder einen anderen Status."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try another year or status."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Prueba con otro año u otro estado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Essayez une autre année ou un autre statut."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "別の年やステータスを選んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "다른 연도나 상태를 선택해 보세요."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başka bir yıl ya da durum deneyin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "试试其他年份或状态。"
+          }
+        }
+      }
+    },
+    "monthsList.noFilterMatchTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Keine passenden Monate"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No months match"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ningún mes coincide"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Aucun mois ne correspond"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "該当する月はありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "일치하는 달이 없어요"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eşleşen ay yok"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "没有符合的月份"
           }
         }
       }
@@ -18452,7 +19111,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Depolaman yeni çekimler için hazır"
+            "value" : "Depolamanız yeni çekimler için hazır"
           }
         },
         "zh-Hans" : {
@@ -18558,7 +19217,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ayında devam et"
+            "value" : "%@ ayında devam edin"
           }
         },
         "zh-Hans" : {
@@ -19194,7 +19853,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Çöpün temizlenmeyi bekliyor"
+            "value" : "Çöpünüz temizlenmeyi bekliyor"
           }
         },
         "zh-Hans" : {
@@ -19247,7 +19906,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seni özledik"
+            "value" : "Sizi özledik"
           }
         },
         "zh-Hans" : {
@@ -19353,7 +20012,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Biraz daha yer aç"
+            "value" : "Biraz daha yer açın"
           }
         },
         "zh-Hans" : {
@@ -19459,7 +20118,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rekorunu tazele"
+            "value" : "Rekorunuzu tazeleyin"
           }
         },
         "zh-Hans" : {
@@ -19512,7 +20171,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ortalıklarda yoksun?"
+            "value" : "Ortalıklarda yoksunuz?"
           }
         },
         "zh-Hans" : {
@@ -19565,7 +20224,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hızlı bir temizlik yap"
+            "value" : "Hızlı bir temizlik yapın"
           }
         },
         "zh-Hans" : {
@@ -19618,7 +20277,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yanıyorsun!"
+            "value" : "Yanıyorsunuz!"
           }
         },
         "zh-Hans" : {
@@ -19724,7 +20383,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kopyaları ayıkla"
+            "value" : "Kopyaları ayıklayın"
           }
         },
         "zh-Hans" : {
@@ -19777,7 +20436,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ne kadar da çok yol katettin"
+            "value" : "Ne kadar da çok yol kat ettiniz"
           }
         },
         "zh-Hans" : {
@@ -19883,7 +20542,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Temizliğinin etkisi artıyor"
+            "value" : "Temizliğinizin etkisi artıyor"
           }
         },
         "zh-Hans" : {
@@ -19943,6 +20602,59 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "知道了！"
+          }
+        }
+      }
+    },
+    "onboarding.helpTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "So funktioniert’s"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How it works"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Cómo funciona"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Comment ça marche"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "使い方"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "사용 방법"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nasıl çalışır?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "使用方法"
           }
         }
       }
@@ -20466,7 +21178,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purgio'a Hoş Geldiniz"
+            "value" : "Purgio'ya Hoş Geldiniz"
           }
         },
         "zh-Hans" : {
@@ -24436,7 +25148,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Geçen sefer %@ yer açtın. Bir tur daha hazır mısın?"
+            "value" : "Geçen sefer %@ yer açtınız. Bir tur daha hazır mısınız?"
           }
         },
         "zh-Hans" : {
@@ -24489,7 +25201,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$@ %%%1$d incelendi. Hemen tamamla!"
+            "value" : "%2$@ %%%1$d incelendi. Hemen tamamlayın!"
           }
         },
         "zh-Hans" : {
@@ -24721,7 +25433,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Son temizliğin üzerinden bir aydan fazla zaman geçti. Düzenleme zamanı!"
+            "value" : "Son temizliğinizin üzerinden bir aydan fazla zaman geçti. Düzenleme zamanı!"
           }
         },
         "zh-Hans" : {
@@ -24774,7 +25486,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotoğrafların birikiyor! Hızlı bir inceleme yardımcı olabilir."
+            "value" : "Fotoğraflarınız birikiyor! Hızlı bir inceleme yardımcı olabilir."
           }
         },
         "zh-Hans" : {
@@ -24827,7 +25539,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bir aydır temizlik yapmadın, hadi bunu düzeltelim!"
+            "value" : "Bir aydır temizlik yapmadınız, hadi bunu düzeltelim!"
           }
         },
         "zh-Hans" : {
@@ -24880,7 +25592,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@'a kadar kazanç sağlayabilirsin,  hadi temizleyelim!"
+            "value" : "%@'a kadar kazanç sağlayabilirsiniz, hadi temizleyelim!"
           }
         },
         "zh-Hans" : {
@@ -25026,13 +25738,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld günlük inceleme serin var! Devam et!"
+                  "value" : "%lld günlük inceleme seriniz var! Devam edin!"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld günlük inceleme serin var! Devam et!"
+                  "value" : "%lld günlük inceleme seriniz var! Devam edin!"
                 }
               }
             }
@@ -25106,7 +25818,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Geçen sefer %@ kazandın. Hadi tekrar yapalım!"
+            "value" : "Geçen sefer %@ kazandınız. Hadi tekrar yapalım!"
           }
         },
         "zh-Hans" : {
@@ -25159,7 +25871,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "İncelenmeyi bekleyen benzer fotoğrafların var. Hadi temizleyelim!"
+            "value" : "İncelenmeyi bekleyen benzer fotoğraflarınız var. Hadi temizleyelim!"
           }
         },
         "zh-Hans" : {
@@ -25305,13 +26017,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Şimdiye kadar %lld fotoğraf sildin. Devam et!"
+                  "value" : "Şimdiye kadar %lld fotoğraf sildiniz. Devam edin!"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Şimdiye kadar %lld fotoğraf sildin. Devam et!"
+                  "value" : "Şimdiye kadar %lld fotoğraf sildiniz. Devam edin!"
                 }
               }
             }
@@ -25558,7 +26270,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Şimdiye kadar %@ kazandın. Her bit önemli!"
+            "value" : "Şimdiye kadar %@ kazandınız. Her bit önemli!"
           }
         },
         "zh-Hans" : {
@@ -27731,7 +28443,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purgio reklamsız ve tamamen ücretsizdir. Desteğin geliştirilmesine destek olur."
+            "value" : "Purgio reklamsız ve tamamen ücretsizdir. Desteğiniz geliştirmeye katkı sağlar."
           }
         },
         "zh-Hans" : {
@@ -29023,7 +29735,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "İşin bittiğinde Onayla'ya dokun"
+            "value" : "İşiniz bittiğinde Onayla'ya dokunun"
           }
         },
         "zh-Hans" : {
@@ -29129,7 +29841,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Silmek için işaretle"
+            "value" : "Silmek için işaretleyin"
           }
         },
         "zh-Hans" : {
@@ -29447,7 +30159,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Önce Depola'ya, sonra fotoğraflara dokun"
+            "value" : "Önce Depola'ya, sonra fotoğraflara dokunun"
           }
         },
         "zh-Hans" : {
@@ -29500,7 +30212,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ve onları bir albüme kaydet"
+            "value" : "ve onları bir albüme kaydedin"
           }
         },
         "zh-Hans" : {
@@ -29553,7 +30265,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bir fotoğrafa dokun"
+            "value" : "Bir fotoğrafa dokunun"
           }
         },
         "zh-Hans" : {
@@ -29606,7 +30318,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ve tut ↔ sil arasında geçiş yap"
+            "value" : "ve tut ↔ sil arasında geçiş yapın"
           }
         },
         "zh-Hans" : {
@@ -29712,7 +30424,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Orijinal yerinde bırak"
+            "value" : "Orijinal yerinde bırakın"
           }
         },
         "zh-Hans" : {
@@ -29871,7 +30583,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ayrı bir albüme kaydet"
+            "value" : "Ayrı bir albüme kaydedin"
           }
         },
         "zh-Hans" : {
@@ -29924,7 +30636,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Depolama seçimi için butona dokun"
+            "value" : "Depolama seçimi için butona dokunun"
           }
         },
         "zh-Hans" : {
@@ -29977,7 +30689,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Değiştirmek için bir fotoğrafa dokun, sonra Onayla'ya bas."
+            "value" : "Değiştirmek için bir fotoğrafa dokunun, sonra Onayla'ya basın."
           }
         },
         "zh-Hans" : {
@@ -30030,7 +30742,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tut  / Sil arasında geçiş yapmak için dokun"
+            "value" : "Tut / Sil arasında geçiş yapmak için dokunun"
           }
         },
         "zh-Hans" : {
@@ -30295,7 +31007,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu sette dene"
+            "value" : "Bu sette deneyin"
           }
         },
         "zh-Hans" : {
@@ -30447,13 +31159,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%2$@ içinde %1$lld set. ~%3$@ sen boşaltana kadar çöpte bekliyor."
+                  "value" : "%2$@ içinde %1$lld set. ~%3$@ siz boşaltana kadar çöpte bekliyor."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%2$@ içinde %1$lld set. ~%3$@ sen boşaltana kadar çöpte bekliyor."
+                  "value" : "%2$@ içinde %1$lld set. ~%3$@ siz boşaltana kadar çöpte bekliyor."
                 }
               }
             }
@@ -30626,13 +31338,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Kütüphanende %1$lld set. ~%2$@ sen boşaltana kadar çöpte bekliyor."
+                  "value" : "Kütüphanenizde %1$lld set. ~%2$@ siz boşaltana kadar çöpte bekliyor."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Kütüphanende %1$lld set. ~%2$@ sen boşaltana kadar çöpte bekliyor."
+                  "value" : "Kütüphanenizde %1$lld set. ~%2$@ siz boşaltana kadar çöpte bekliyor."
                 }
               }
             }
@@ -30888,7 +31600,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Confirm All Groups?"
+            "value" : "Confirm all sets?"
           }
         },
         "es" : {
@@ -30900,25 +31612,25 @@
         "fr" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "Confirmer tous les groupes ?"
+            "value" : "Confirmer tous les groupes ?"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "すべてのグループを確定しますか?"
+            "value" : "すべてのセットを確定しますか？"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "모든 그룹을 확정할까요?"
+            "value" : "모든 세트를 확정할까요?"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tüm Gruplar Onaylansın mı?"
+            "value" : "Tüm setler onaylansın mı?"
           }
         },
         "zh-Hans" : {
@@ -31402,19 +32114,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "%lld Foto löschen"
+                  "value" : "%lld Foto in den Papierkorb"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "%lld Fotos löschen"
+                  "value" : "%lld Fotos in den Papierkorb"
                 }
               },
               "zero" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "%lld Fotos löschen"
+                  "value" : "%lld Fotos in den Papierkorb"
                 }
               }
             }
@@ -31426,13 +32138,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Delete %lld photo"
+                  "value" : "%lld photo to the bin"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Delete %lld photos"
+                  "value" : "%lld photos to the bin"
                 }
               }
             }
@@ -31444,19 +32156,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Eliminar %lld foto"
+                  "value" : "%lld foto a la papelera"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Eliminar %lld fotos"
+                  "value" : "%lld fotos a la papelera"
                 }
               },
               "zero" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Eliminar %lld fotos"
+                  "value" : "%lld fotos a la papelera"
                 }
               }
             }
@@ -31468,19 +32180,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Supprimer %lld photo"
+                  "value" : "%lld photo dans la corbeille"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Supprimer %lld photos"
+                  "value" : "%lld photos dans la corbeille"
                 }
               },
               "zero" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Supprimer %lld photo"
+                  "value" : "%lld photo dans la corbeille"
                 }
               }
             }
@@ -31492,13 +32204,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "写真%lld枚を削除"
+                  "value" : "写真%lld枚をゴミ箱へ"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "写真%lld枚を削除"
+                  "value" : "写真%lld枚をゴミ箱へ"
                 }
               }
             }
@@ -31510,19 +32222,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "사진 %lld장 삭제"
+                  "value" : "사진 %lld장 휴지통으로"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "사진 %lld장 삭제"
+                  "value" : "사진 %lld장 휴지통으로"
                 }
               },
               "zero" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "사진 %lld장 삭제"
+                  "value" : "사진 %lld장 휴지통으로"
                 }
               }
             }
@@ -31534,13 +32246,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld fotoğrafı sil"
+                  "value" : "%lld fotoğraf çöpe"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld fotoğrafı sil"
+                  "value" : "%lld fotoğraf çöpe"
                 }
               }
             }
@@ -31552,19 +32264,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "删除%lld张照片"
+                  "value" : "%lld张照片移入废纸篓"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "删除%lld张照片"
+                  "value" : "%lld张照片移入废纸篓"
                 }
               },
               "zero" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "删除%lld张照片"
+                  "value" : "%lld张照片移入废纸篓"
                 }
               }
             }
@@ -31581,19 +32293,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Aus %lld Gruppe"
+                  "value" : "In %lld Gruppe:"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Aus %lld Gruppen"
+                  "value" : "In %lld Gruppen:"
                 }
               },
               "zero" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Aus %lld Gruppen"
+                  "value" : "In %lld Gruppen:"
                 }
               }
             }
@@ -31605,13 +32317,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "From %lld group"
+                  "value" : "In %lld set:"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "From %lld groups"
+                  "value" : "In %lld sets:"
                 }
               }
             }
@@ -31623,19 +32335,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "De %lld grupo"
+                  "value" : "En %lld grupo:"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "De %lld grupos"
+                  "value" : "En %lld grupos:"
                 }
               },
               "zero" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "De %lld grupos"
+                  "value" : "En %lld grupos:"
                 }
               }
             }
@@ -31647,19 +32359,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Dans %lld groupe"
+                  "value" : "Dans %lld groupe :"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Dans %lld groupes"
+                  "value" : "Dans %lld groupes :"
                 }
               },
               "zero" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Dans %lld groupe"
+                  "value" : "Dans %lld groupe :"
                 }
               }
             }
@@ -31671,13 +32383,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "%lldグループから"
+                  "value" : "%lldセットで："
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "%lldグループから"
+                  "value" : "%lldセットで："
                 }
               }
             }
@@ -31689,19 +32401,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "그룹 %lld개에서"
+                  "value" : "세트 %lld개에서:"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "그룹 %lld개에서"
+                  "value" : "세트 %lld개에서:"
                 }
               },
               "zero" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "그룹 %lld개에서"
+                  "value" : "세트 %lld개에서:"
                 }
               }
             }
@@ -31713,13 +32425,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld gruptan"
+                  "value" : "%lld sette:"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld gruptan"
+                  "value" : "%lld sette:"
                 }
               }
             }
@@ -31731,19 +32443,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "来自%lld组"
+                  "value" : "共%lld组："
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "来自%lld组"
+                  "value" : "共%lld组："
                 }
               },
               "zero" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "来自%lld组"
+                  "value" : "共%lld组："
                 }
               }
             }
@@ -31760,19 +32472,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "%lld Foto behalten"
+                  "value" : "%lld Foto wird behalten"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "%lld Fotos behalten"
+                  "value" : "%lld Fotos werden behalten"
                 }
               },
               "zero" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "%lld Fotos behalten"
+                  "value" : "%lld Fotos werden behalten"
                 }
               }
             }
@@ -31784,13 +32496,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Keep %lld photo"
+                  "value" : "%lld photo to keep"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Keep %lld photos"
+                  "value" : "%lld photos to keep"
                 }
               }
             }
@@ -31802,19 +32514,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Conservar %lld foto"
+                  "value" : "%lld foto se conserva"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Conservar %lld fotos"
+                  "value" : "%lld fotos se conservan"
                 }
               },
               "zero" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Conservar %lld fotos"
+                  "value" : "%lld fotos se conservan"
                 }
               }
             }
@@ -31826,19 +32538,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Garder %lld photo"
+                  "value" : "%lld photo conservée"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Garder %lld photos"
+                  "value" : "%lld photos conservées"
                 }
               },
               "zero" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Garder %lld photo"
+                  "value" : "%lld photo conservée"
                 }
               }
             }
@@ -31892,13 +32604,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld fotoğrafı tut"
+                  "value" : "%lld fotoğraf tutulacak"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld fotoğrafı tut"
+                  "value" : "%lld fotoğraf tutulacak"
                 }
               }
             }
@@ -32522,19 +33234,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "%lld Foto sichern"
+                  "value" : "%lld Foto wird gesichert"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "%lld Fotos sichern"
+                  "value" : "%lld Fotos werden gesichert"
                 }
               },
               "zero" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "%lld Fotos sichern"
+                  "value" : "%lld Fotos werden gesichert"
                 }
               }
             }
@@ -32546,13 +33258,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Store %lld photo"
+                  "value" : "%lld photo to store"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Store %lld photos"
+                  "value" : "%lld photos to store"
                 }
               }
             }
@@ -32564,19 +33276,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Guardar %lld foto"
+                  "value" : "%lld foto se guarda"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Guardar %lld fotos"
+                  "value" : "%lld fotos se guardan"
                 }
               },
               "zero" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Guardar %lld fotos"
+                  "value" : "%lld fotos se guardan"
                 }
               }
             }
@@ -32588,19 +33300,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Stocker %lld photo"
+                  "value" : "%lld photo stockée"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Stocker %lld photos"
+                  "value" : "%lld photos stockées"
                 }
               },
               "zero" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "Stocker %lld photo"
+                  "value" : "%lld photo stockée"
                 }
               }
             }
@@ -32654,13 +33366,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld fotoğrafı depola"
+                  "value" : "%lld fotoğraf depolanacak"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld fotoğrafı depola"
+                  "value" : "%lld fotoğraf depolanacak"
                 }
               }
             }
@@ -32672,19 +33384,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "存放%lld张照片"
+                  "value" : "存储%lld张照片"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "存放%lld张照片"
+                  "value" : "存储%lld张照片"
                 }
               },
               "zero" : {
                 "stringUnit" : {
                   "state" : "machine_translated",
-                  "value" : "存放%lld张照片"
+                  "value" : "存储%lld张照片"
                 }
               }
             }
@@ -36492,6 +37204,165 @@
         }
       }
     },
+    "storeTutorial.gotIt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Verstanden!"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got It!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Entendido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "J’ai compris"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "OK"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "확인"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anladım!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "知道了！"
+          }
+        }
+      }
+    },
+    "storeTutorial.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Streichst du nach oben, wird ein Foto zum Album „Zu sichern“ hinzugefügt. Du kannst diese Fotos später prüfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swiping up saves a photo to the \"Will Be Stored\" album. You can review them later."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Al deslizar hacia arriba, la foto se guarda en el álbum “Por guardar”. Puedes revisar esas fotos más tarde."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Balayez une photo vers le haut pour l’ajouter à l’album « À stocker ». Vous pourrez trier ces photos plus tard."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "上にスワイプすると、写真が「保管予定」アルバムに追加されます。追加した写真はあとで確認できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "위로 쓸어넘기면 사진이 ‘보관 예정’ 앨범에 저장돼요. 저장한 사진은 나중에 검토할 수 있어요."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yukarı kaydırmak fotoğrafı \"Depolanacak\" albümüne kaydeder. Daha sonra inceleyebilirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "向上滑动会将照片存放到“待存放”相簿。你可以稍后再整理这些照片。"
+          }
+        }
+      }
+    },
+    "storeTutorial.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Funktion „Sichern“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Store Feature"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Función Guardar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Fonction Stocker"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "保管機能"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "보관 기능"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depolama Özelliği"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "“存放”功能"
+          }
+        }
+      }
+    },
     "suggestion.duplicateShots" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -38397,7 +39268,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bahşiş bıraktığında sadece Apple'ın App Store sunucularıyla iletişim kurulur. İşlem tamamlandığında internet erişimi otomatik olarak kapatılır."
+            "value" : "Bahşiş bıraktığınızda sadece Apple'ın App Store sunucularıyla iletişim kurulur. İşlem tamamlandığında internet erişimi otomatik olarak kapatılır."
           }
         },
         "zh-Hans" : {
@@ -38715,7 +39586,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bir miktar seç"
+            "value" : "Bir miktar seçin"
           }
         },
         "zh-Hans" : {
@@ -38874,7 +39745,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desteğin için teşekkürler!"
+            "value" : "Desteğiniz için teşekkürler!"
           }
         },
         "zh-Hans" : {
@@ -39139,7 +40010,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Projeyi Destekle"
+            "value" : "Projeyi Destekleyin"
           }
         },
         "zh-Hans" : {

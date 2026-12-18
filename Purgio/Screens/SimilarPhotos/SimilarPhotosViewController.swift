@@ -8,15 +8,6 @@
 import Photos
 import UIKit
 
-// MARK: - Strings
-
-private enum Strings {
-    static let similarPhotosTitle = NSLocalizedString("similarPhotos.title", comment: "Similar photos screen title")
-    static func similarPhotosNavTitle(month: String) -> String {
-        String(format: NSLocalizedString("similarPhotos.navTitle", comment: "Similar photos nav title with month"), month)
-    }
-}
-
 /// The similar sets of a month, a year session or the whole library (board "Similar photos · A,
 /// refined list, every size"): a self-sizing list of `SimilarSetCardView`s over a bottom row
 /// with "Confirm all" and the bin's slot. The Duo's inner display splits it at the fold
@@ -247,10 +238,13 @@ class SimilarPhotosViewController: UIViewController {
         similarGroups.indices.filter { !processedGroupIndexes.contains($0) }
     }
 
-    private var compactMonthString: String? {
-        guard let key = monthKey else { return nil }
-        return DateFormatterManager.shared.compactMonth(fromMonthKey: key)
+    /// The bin counts and opens this month's items; a year or the whole library uses the
+    /// unfiltered bin, as on the filter loading screen
+    var binMonthKey: String? {
+        guard let monthKey, !monthKey.hasPrefix("year-") else { return nil }
+        return monthKey
     }
+    var binCountTask: Task<Void, Never>?
 
     var navigationSource: NavigationSource = .manual
 
@@ -281,11 +275,8 @@ class SimilarPhotosViewController: UIViewController {
         setupDataSource()
         setupNavigationBar()
 
-        if let compactMonth = compactMonthString {
-            title = Strings.similarPhotosNavTitle(month: compactMonth)
-        } else {
-            title = Strings.similarPhotosTitle
-        }
+        // The filter's name alone: the month is the back button's title (the hub's)
+        title = MonthFilterStatusStore.FilterType.similar.cardTitle(mediaType: mediaType)
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(handleBinCountChange), name: .deleteBinCountDidChange, object: nil)
@@ -349,6 +340,8 @@ class SimilarPhotosViewController: UIViewController {
         exitStoreModeOnAllCards(except: nil)
         sizeTask?.cancel()
         sizeTask = nil
+        binCountTask?.cancel()
+        binCountTask = nil
         if lastSentBinSlot != nil {
             lastSentBinSlot = nil
             binController?.setBinButtonPlacement(.standard)
@@ -407,9 +400,13 @@ class SimilarPhotosViewController: UIViewController {
     }
 
     @objc private func handleBinCountChange() {
-        guard !similarGroups.isEmpty, !isShowingEmptyState else { return }
-        binSlotCount = DeleteBinStore.shared.count
-        updateBinSlotWidth()
+        guard navigationController?.topViewController === self else { return }
+        if isShowingEmptyState {
+            if endStateUsesBinSlot { refreshBinCount() }
+            return
+        }
+        guard !similarGroups.isEmpty else { return }
+        refreshBinCount()
     }
 
     // MARK: - Scan

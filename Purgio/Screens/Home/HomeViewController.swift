@@ -225,6 +225,12 @@ final class HomeViewController: UIViewController {
     private func setupNotifications() {
         NotificationCenter.default.addObserver(
             self,
+            selector: #selector(photoAuthorizationGranted),
+            name: .photoAuthorizationGranted,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
             selector: #selector(crashReportAvailable),
             name: .crashReportAvailable,
             object: nil
@@ -253,6 +259,13 @@ final class HomeViewController: UIViewController {
             name: .storageAnalysisDidFail,
             object: nil
         )
+    }
+
+    /// The permission sheet's dismissal doesn't bring `viewWillAppear`, so load what access just opened
+    @objc private func photoAuthorizationGranted() {
+        DispatchQueue.main.async { [weak self] in
+            self?.loadData(appliesFreshDashboard: true)
+        }
     }
 
     /// MetricKit delivers a crash after launch; offer it now if Home is up and the startup flow is done
@@ -529,7 +542,7 @@ final class HomeViewController: UIViewController {
     }
 
     @objc private func handleHelpTap() {
-        let onboardingVC = OnboardingViewController()
+        let onboardingVC = OnboardingViewController(isHelp: true)
 
         HapticFeedbackManager.shared.impact(intensity: .medium)
         present(onboardingVC, animated: true)
@@ -562,7 +575,9 @@ final class HomeViewController: UIViewController {
         }
     }
 
-    private func refreshDashboardCard() {
+    /// `appliesImmediately` shows the new card even before the user has left Home once (after the
+    /// permission grant the cached card was made without access)
+    private func refreshDashboardCard(appliesImmediately: Bool = false) {
         #if DEBUG
         if isPreview { return }
         #endif
@@ -575,7 +590,7 @@ final class HomeViewController: UIViewController {
             let content = await cardManager.generateSmartCard()
             guard !Task.isCancelled else { return }
 
-            if hasNavigatedAway {
+            if hasNavigatedAway || appliesImmediately {
                 await MainActor.run { [weak self] in
                     guard let self else { return }
                     dashboardCard.updateContent(content) { [weak self] action in
@@ -587,7 +602,7 @@ final class HomeViewController: UIViewController {
     }
 
     // MARK: - Data Loading
-    private func loadData() {
+    private func loadData(appliesFreshDashboard: Bool = false) {
         #if DEBUG
         if isPreview {
             loadResumeItems()
@@ -604,7 +619,7 @@ final class HomeViewController: UIViewController {
 
         updateStorageAnalysisView()
         storageManager.refreshIfNeeded()
-        refreshDashboardCard()
+        refreshDashboardCard(appliesImmediately: appliesFreshDashboard)
         loadResumeItems()
     }
 
@@ -707,7 +722,8 @@ final class HomeViewController: UIViewController {
     }
 
     private func navigateToLuckyTarget(mediaType: PHAssetMediaType, monthKey: String, filterContext: FilterContext) {
-        let monthTitle = cardManager.formatMonthKey(monthKey)
+        // A sparse year's session ("year-2009") is titled with the year, as its hub is
+        let monthTitle = DateFormatterManager.year(fromYearKey: monthKey) ?? cardManager.formatMonthKey(monthKey)
         // The shared filter route: Eyes Closed and Largest First scan on the loading screen first
         let vc = MonthFilterStatusStore.FilterType(filterContext: filterContext).makeViewController(
             monthTitle: monthTitle, monthKey: monthKey, mediaType: mediaType, navigationSource: .luckyPicker)

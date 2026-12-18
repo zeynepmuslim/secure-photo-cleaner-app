@@ -158,6 +158,7 @@ extension MonthReviewViewController {
         case .delete:
             deleteBinStore.removeAssetId(identifier)
             statsStore.undoDeletion(for: mediaType, bytes: action.assetSize)
+            sessionBinIds.remove(identifier)
             sessionIncrementCount = max(0, sessionIncrementCount - 1)
             updateGlobalBinButtonIncrement()
         case .keep:
@@ -309,37 +310,14 @@ extension MonthReviewViewController {
         updateBinSpacerWidth(animated: true)
     }
 
+    /// Back from a child (the bin): "+N" is how many of this session's deletes are still in the bin.
+    /// Earlier sessions' deletes of the same month never count.
     func refreshSessionIncrementCountFromMonthBin() {
-        let binIds = DeleteBinStore.shared.loadAssetIds()
-        guard !binIds.isEmpty else {
-            sessionIncrementCount = 0
-            configureGlobalBinButton()
-            updateBinSpacerWidth(animated: false)
-            return
-        }
-
-        if !reviewAssets.isEmpty {
-            let binSet = Set(binIds)
-            let count = reviewAssets.reduce(0) { $0 + (binSet.contains($1.localIdentifier) ? 1 : 0) }
-            sessionIncrementCount = count
-            configureGlobalBinButton()
-            updateBinSpacerWidth(animated: false)
-            return
-        }
-
-        Task { [weak self] in
-            guard let self = self else { return }
-            let count = await self.photoLibraryService.countBinAssets(
-                withLocalIdentifiers: binIds,
-                inMonthKey: self.monthKey
-            )
-            await MainActor.run { [weak self] in
-                guard let self = self else { return }
-                self.sessionIncrementCount = count
-                self.configureGlobalBinButton()
-                self.updateBinSpacerWidth(animated: false)
-            }
-        }
+        let deleteBin = DeleteBinStore.shared
+        sessionIncrementCount = ReviewProgressMath.sessionBinIncrement(
+            sessionIds: sessionBinIds, isInBin: { deleteBin.hasAssetId($0) })
+        configureGlobalBinButton()
+        updateBinSpacerWidth(animated: false)
     }
 
     func refreshHistoryBadgeFromManager() {

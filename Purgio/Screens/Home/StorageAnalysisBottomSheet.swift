@@ -704,7 +704,10 @@ final class StorageAnalysisBottomSheet: UIViewController {
     }
 
     private static func format(_ bytes: Int64) -> String {
-        bytes.formattedBytes(allowedUnits: [.useGB, .useMB])
+        // Under 1 MB (decimal, as `.file` counts) GB/MB only would read "0.0 MB": a small
+        // video reads "7 KB" and zero "0 KB", as everywhere
+        guard bytes >= 1_000_000 else { return bytes.formattedBytes() }
+        return bytes.formattedBytes(allowedUnits: [.useGB, .useMB])
     }
 
     private func setFigure(used: Int64?, total: Int64?) {

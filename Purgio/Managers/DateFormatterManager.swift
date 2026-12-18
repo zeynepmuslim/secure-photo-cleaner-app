@@ -142,19 +142,6 @@ final class DateFormatterManager {
         videoDurationFormatter.string(from: seconds) ?? "0:00"
     }
 
-    /// 01/2026 in the language's order and separator ("01.2026" in Turkish, "2026年1月" in Chinese)
-    private lazy var compactMonthFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.setLocalizedDateFormatFromTemplate("yMM")
-        return formatter
-    }()
-
-    /// "2025-01" → "01/2025" (localized, see `compactMonthFormatter`)
-    func compactMonth(fromMonthKey monthKey: String) -> String? {
-        guard let date = date(fromMonthKey: monthKey) else { return nil }
-        return compactMonthFormatter.string(from: date)
-    }
-
     /// Get the start and end dates for a month key
     func monthDateRange(forMonthKey monthKey: String) -> (start: Date, end: Date)? {
         let calendar = Calendar.current
@@ -167,10 +154,25 @@ final class DateFormatterManager {
         return (monthStart, monthEnd)
     }
 
+    // MARK: - Year session keys
+
+    private static let yearKeyPrefix = "year-"
+
+    /// "2012" → "year-2012": a sparse year reviewed as one session.
+    static func yearKey(for year: String) -> String {
+        yearKeyPrefix + year
+    }
+
+    /// "year-2012" → "2012"; nil for a month key.
+    static func year(fromYearKey key: String) -> String? {
+        guard key.hasPrefix(yearKeyPrefix) else { return nil }
+        return String(key.dropFirst(yearKeyPrefix.count))
+    }
+
     /// Get the start and end dates for a year session key ("year-2026"), in the current calendar like
     /// the month buckets the year is built from.
     func yearDateRange(forYearKey yearKey: String) -> (start: Date, end: Date)? {
-        guard yearKey.hasPrefix("year-"), let year = Int(yearKey.dropFirst("year-".count)) else { return nil }
+        guard let yearString = Self.year(fromYearKey: yearKey), let year = Int(yearString) else { return nil }
         let calendar = Calendar.current
         guard let yearStart = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
             let yearEnd = calendar.date(byAdding: .year, value: 1, to: yearStart)

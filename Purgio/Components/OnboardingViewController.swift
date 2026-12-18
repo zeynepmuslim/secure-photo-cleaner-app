@@ -11,6 +11,7 @@ import UIKit
 
 private enum Strings {
     static let title = NSLocalizedString("onboarding.title", comment: "Onboarding welcome title")
+    static let helpTitle = NSLocalizedString("onboarding.helpTitle", comment: "Swipe guide title when opened from the help button")
     static let subtitle = NSLocalizedString("onboarding.subtitle", comment: "Onboarding subtitle")
     static let gotIt = NSLocalizedString("onboarding.gotIt", comment: "Got it button")
     static let swipeUpTitle = NSLocalizedString("onboarding.swipeUpTitle", comment: "Swipe up instruction title")
@@ -100,7 +101,6 @@ final class OnboardingViewController: UIViewController {
 
     private let titleLabel: UILabel = {
         let label = UILabel()
-        label.text = Strings.title
         label.textColor = .textPrimary
         label.textAlignment = .center
         label.numberOfLines = 0
@@ -173,13 +173,17 @@ final class OnboardingViewController: UIViewController {
     private var buttonBottomConstraint: NSLayoutConstraint?
     /// Table pose: the raised half ends `foldGap` above the fold, the base starts `foldGap` below it.
     private var raisedBottomConstraint: NSLayoutConstraint?
+    private let isHelp: Bool
     private var baseTopConstraint: NSLayoutConstraint?
     private var headerLeadingConstraint: NSLayoutConstraint?
     private var headerTrailingConstraint: NSLayoutConstraint?
 
     // MARK: - Lifecycle
 
-    init() {
+    /// `isHelp`: opened from a "?" bar item, so it's titled "How it works" instead of the
+    /// first launch's welcome.
+    init(isHelp: Bool = false) {
+        self.isHelp = isHelp
         super.init(nibName: nil, bundle: nil)
         configureSheet()
     }
@@ -190,6 +194,7 @@ final class OnboardingViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        titleLabel.text = isHelp ? Strings.helpTitle : Strings.title
         presentationController?.delegate = self
     }
 

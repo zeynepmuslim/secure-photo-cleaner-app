@@ -99,7 +99,8 @@ extension SimilarPhotosViewController {
         let accessory = UIStackView(arrangedSubviews: [splitCard])
         accessory.axis = .vertical
         accessory.spacing = EndStateLayout.accessorySpacing
-        if let nextSteps = makeNextStepsView() {
+        let nextSteps = makeNextStepsView()
+        if let nextSteps {
             accessory.addArrangedSubview(nextSteps)
         }
 
@@ -120,6 +121,10 @@ extension SimilarPhotosViewController {
             onAction: { [weak self] in self?.openFilter(.allContent) },
             secondaryTitle: Strings.undoAll,
             onSecondary: { [weak self] in self?.undoAllFromFinishedState() })
+        // A short column (iPhone SE) keeps the message: the "Keep going" rows go first
+        emptyStateView.onNeedsAccessoryRoom = { [weak nextSteps] _ in
+            nextSteps?.shedForShortColumn() ?? false
+        }
         // The bin moves with the row when the fold changes the layout
         emptyStateView.onLayoutModeChange = { [weak self] in
             guard let self, self.endStateUsesBinSlot else { return }
@@ -151,11 +156,12 @@ extension SimilarPhotosViewController {
         endStateUsesBinSlot = false
         emptyStateView.trailingSlotWidth = nil
         emptyStateView.onLayoutModeChange = nil
+        let nextSteps = makeNextStepsView()
         emptyStateView.configure(
             hero: .stamp,
             title: Strings.noneTitle,
             message: emptyStateMessage(),
-            accessory: makeNextStepsView(),
+            accessory: nextSteps,
             actionTitle: continueTitle,
             actionIcon: "play.fill",
             onAction: { [weak self] in self?.openFilter(.allContent) },
@@ -167,6 +173,9 @@ extension SimilarPhotosViewController {
                     self?.scanAgain()
                 }
             })
+        emptyStateView.onNeedsAccessoryRoom = { [weak nextSteps] _ in
+            nextSteps?.shedForShortColumn() ?? false
+        }
 
         presentEndState()
     }
@@ -200,11 +209,7 @@ extension SimilarPhotosViewController {
         guard isShowingEmptyState, navigationController?.topViewController === self else { return }
         binController?.setBinButtonSuppressed(!endStateUsesBinSlot)
         guard endStateUsesBinSlot else { return }
-        binController?.configureBinButton(
-            mode: .count(DeleteBinStore.shared.count),
-            monthKey: monthKey,
-            monthTitle: monthTitle,
-            tapHandler: nil)
+        refreshBinCount()
         binController?.showBinButton()
         sendEndStateBinSlotIfNeeded()
     }

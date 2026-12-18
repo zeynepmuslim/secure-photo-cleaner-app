@@ -12,21 +12,21 @@ import UIKit
 
 private enum Strings {
     static let cancel = CommonStrings.cancel
-    static let batchConfirmTitle = NSLocalizedString("similarPhotos.batchConfirmTitle", comment: "Confirm all groups title")
+    static let batchConfirmTitle = NSLocalizedString("similarPhotos.batchConfirmTitle", comment: "Confirm all sets alert title")
     static let batchConfirmAction = NSLocalizedString("similarPhotos.batchConfirmAction", comment: "Add to bin button")
     static func batchConfirmMessage(keepCount: Int, deleteCount: Int, storeCount: Int, groupCount: Int) -> String {
         var parts: [String] = []
         if keepCount > 0 {
-            parts.append(String.localizedStringWithFormat(NSLocalizedString("similarPhotos.keepCount", comment: "Keep photo count"), keepCount))
+            parts.append(String.localizedStringWithFormat(NSLocalizedString("similarPhotos.keepCount", comment: "Confirm all alert line: photos to keep, e.g. '5 photos to keep'"), keepCount))
         }
         if deleteCount > 0 {
-            parts.append(String.localizedStringWithFormat(NSLocalizedString("similarPhotos.deleteCount", comment: "Delete photo count"), deleteCount))
+            parts.append(String.localizedStringWithFormat(NSLocalizedString("similarPhotos.deleteCount", comment: "Confirm all alert line: photos going to the bin, e.g. '7 photos to the bin'"), deleteCount))
         }
         if storeCount > 0 {
-            parts.append(String.localizedStringWithFormat(NSLocalizedString("similarPhotos.storeCount", comment: "Store photo count"), storeCount))
+            parts.append(String.localizedStringWithFormat(NSLocalizedString("similarPhotos.storeCount", comment: "Confirm all alert line: photos to store, e.g. '2 photos to store'"), storeCount))
         }
-        let fromGroups = String.localizedStringWithFormat(NSLocalizedString("similarPhotos.fromGroups", comment: "From group count, e.g. 'From 3 groups'"), groupCount)
-        return parts.joined(separator: "\n") + "\n\n" + fromGroups
+        let fromGroups = String.localizedStringWithFormat(NSLocalizedString("similarPhotos.fromGroups", comment: "Confirm all alert's first line, the set count, e.g. 'In 3 sets:'; the counts follow on their own lines"), groupCount)
+        return ([fromGroups] + parts).joined(separator: "\n")
     }
 }
 
